@@ -1474,6 +1474,10 @@ export default class ZeroExportBuilder extends LightningElement {
     );
   }
 
+  clearSelectedNode() {
+    this.selectedNode = null;
+  }
+
   handleNodeDelete(event) {
     const { documentNodes, selectedNode } = nodeHandler.handleNodeDeleteState(
       this.documentNodes,
@@ -2544,6 +2548,10 @@ export default class ZeroExportBuilder extends LightningElement {
       "c-document-node, c-button",
     );
     if (clickedInsideBlockedControl || fallbackBlockedControl) {
+      return;
+    }
+    if (event.currentTarget.dataset.selectSection !== "true") {
+      this.clearSelectedNode();
       return;
     }
     const sectionId = event.currentTarget.dataset.sectionId;
