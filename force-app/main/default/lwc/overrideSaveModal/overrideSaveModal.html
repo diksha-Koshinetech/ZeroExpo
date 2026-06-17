@@ -1,0 +1,38 @@
+<template>
+  <c-alert-dialog
+    visible={visible}
+    title="Save Override"
+    role="dialog"
+    z-index={zIndex}
+    onclose={handleCancel}
+  >
+    <div class="px-6 pb-4 pt-1 text-sm text-gray-500 space-y-1.5">
+      <p>You have unsaved changes to this document override.</p>
+      <p>
+        <strong class="font-medium text-gray-700">Discard</strong> will revert
+        all unsaved edits and restore the last saved version.
+        <strong class="font-medium text-gray-700">Save Override</strong> will
+        permanently save your changes.
+      </p>
+    </div>
+    <c-button
+      slot="footer"
+      variant="secondary"
+      size="sm"
+      onclick={handleCancel}
+    >
+      Cancel
+    </c-button>
+    <c-button
+      slot="footer"
+      variant="destructive"
+      size="sm"
+      onclick={handleDiscard}
+    >
+      Discard Changes
+    </c-button>
+    <c-button slot="footer" variant="success" size="sm" onclick={handleSave}>
+      Save Override
+    </c-button>
+  </c-alert-dialog>
+</template>

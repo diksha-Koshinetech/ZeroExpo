@@ -1,0 +1,78 @@
+:host {
+  display: block;
+  height: 100%;
+  overflow-y: auto;
+  padding-right: 2px;
+  font-family: inherit;
+}
+
+:host::-webkit-scrollbar {
+  width: 4px;
+}
+:host::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.07);
+  border-radius: 2px;
+}
+
+.pe-group-heading {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a5a39e;
+  margin: 14px 0 7px;
+}
+
+.pe-group-heading:first-of-type {
+  margin-top: 0;
+}
+
+/* Label-left (80px) + control-right layout */
+.pe-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.pe-row > label {
+  flex: 0 0 80px;
+  width: 80px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: #5f5e5b;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.pe-row > c-dropdown,
+.pe-row > input {
+  flex: 1;
+  min-width: 0;
+}
+
+input[type="color"].pe-color {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 6px;
+  background: #f7f6f2;
+  padding: 2px 3px;
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color 0.13s,
+    box-shadow 0.13s;
+}
+
+input[type="color"].pe-color:focus {
+  border-color: #1664f5;
+  box-shadow: 0 0 0 3px rgba(22, 100, 245, 0.1);
+}
+
+.pe-row c-select {
+  flex: 1;
+  min-width: 0;
+}

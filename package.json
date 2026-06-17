@@ -1,0 +1,63 @@
+{
+  "name": "docintent",
+  "private": true,
+  "version": "v0.3.0",
+  "description": "An open-source Apex document intent engine for deterministic PDF generation on Salesforce.",
+  "scripts": {
+    "lint": "eslint **/{aura,lwc}/**/*.js",
+    "test": "npm run test:unit",
+    "test:unit": "sfdx-lwc-jest",
+    "test:unit:watch": "sfdx-lwc-jest --watch",
+    "test:unit:debug": "sfdx-lwc-jest --debug",
+    "test:unit:coverage": "sfdx-lwc-jest --coverage",
+    "prettier": "prettier --write \"**/*.{cls,cmp,component,css,html,js,json,md,page,trigger,xml,yaml,yml}\"",
+    "prettier:verify": "prettier --check \"**/*.{cls,cmp,component,css,html,js,json,md,page,trigger,xml,yaml,yml}\"",
+    "postinstall": "husky install",
+    "precommit": "lint-staged",
+    "build:tailwind": "tailwindcss -i ./force-app/main/default/lwc/zeroExportBuilder/base.css -o ./force-app/main/default/staticresources/docIntentStyles.css --minify",
+    "watch:tailwind": "tailwindcss -i ./force-app/main/default/lwc/zeroExportBuilder/base.css -o ./force-app/main/default/staticresources/docIntentStyles.css --watch",
+    "lint:lwc": "eslint force-app/main/default/lwc/**/*.js",
+    "lint:lwc:fix": "eslint force-app/main/default/lwc/**/*.js --fix",
+    "normalize": "node scripts/normalize.js",
+    "retrieve": "node scripts/retrieve.js",
+    "dev": "bash scripts/dev.sh",
+    "dev:help": "bash scripts/dev.sh menu",
+    "org:create": "bash scripts/org/create.sh",
+    "org:push": "bash scripts/org/push.sh",
+    "org:pull": "bash scripts/org/pull.sh",
+    "org:delete": "bash scripts/org/delete.sh",
+    "org:clean": "bash scripts/org/clean-metadata.sh",
+    "org:load-data": "bash scripts/org/load-test-data.sh",
+    "source:retrieve": "bash scripts/source/retrieve.sh",
+    "source:push": "bash scripts/source/push.sh",
+    "package:release": "bash scripts/package/release.sh",
+    "package:install": "bash scripts/package/install.sh",
+    "apex:test": "sf apex run test --test-level RunLocalTests --result-format human",
+    "apex:test:sync": "sf apex run test --test-level RunLocalTests --result-format human --synchronous ",
+    "org:open": "sf org open",
+    "org:list": "sf org list",
+    "org:status": "sf org display"
+  },
+  "devDependencies": {
+    "@lwc/eslint-plugin-lwc": "^2.0.0",
+    "@prettier/plugin-xml": "^3.2.2",
+    "@salesforce/eslint-config-lwc": "^3.5.2",
+    "@salesforce/eslint-plugin-lightning": "^1.0.0",
+    "@salesforce/sfdx-lwc-jest": "^7.1.2",
+    "eslint": "^8.54.0",
+    "eslint-plugin-import": "^2.29.0",
+    "husky": "^9.1.5",
+    "lint-staged": "^15.1.0",
+    "prettier": "^3.1.0",
+    "prettier-plugin-apex": "^2.0.1",
+    "tailwindcss": "^3.4.1"
+  },
+  "lint-staged": {
+    "**/*.{cls,cmp,component,css,html,json,md,page,trigger,xml,yaml,yml}": [
+      "prettier --write"
+    ],
+    "**/{aura,lwc}/**/*.js": [
+      "eslint"
+    ]
+  }
+}

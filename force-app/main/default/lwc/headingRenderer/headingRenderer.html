@@ -1,0 +1,61 @@
+<template>
+  <div class="relative">
+    <template if:true={showFormattedDisplay}>
+      <div
+        class="inline-format-display w-full min-h-8 font-bold text-gray-900 rounded px-2 py-1 cursor-text max-w-full overflow-hidden whitespace-nowrap"
+        style={headingComputedStyle}
+        lwc:dom="manual"
+        onclick={handleFormattedDisplayClick}
+      ></div>
+    </template>
+
+    <template if:true={showEditor}>
+      <input
+        type="text"
+        class="inline-input-field w-full max-w-full bg-transparent border-none outline-none shadow-none appearance-none font-bold text-gray-900 rounded px-2 py-1 overflow-hidden whitespace-nowrap caret-current focus:border-0 focus:outline-none focus:shadow-none"
+        style={headingInputStyle}
+        value={node.value}
+        oninput={handleInput}
+        onchange={handleValueChange}
+        onkeydown={handleKeyDown}
+        onselect={handleTextSelectionChange}
+        onkeyup={handleInlineLinkCursorChange}
+        onclick={handleInlineLinkCursorChange}
+        ondragover={handleMergeTokenDragOver}
+        ondragleave={handleMergeTokenDragLeave}
+        ondrop={handleMergeTokenDrop}
+        onfocus={handleFocus}
+        onblur={handleBlur}
+      />
+    </template>
+
+    <template if:true={showSuggestions}>
+      <div
+        class="absolute left-0 right-0 top-[calc(100%+4px)] z-[9999] bg-white border border-gray-300 rounded-xl shadow-[0_14px_32px_rgba(15,23,42,0.16)] max-h-[220px] overflow-y-auto p-1.5"
+      >
+        <template for:each={suggestions} for:item="suggestion" for:index="idx">
+          <div
+            key={suggestion.value}
+            class="flex items-center gap-2 py-2.5 px-3 cursor-pointer text-[13px] text-slate-700 rounded-lg transition-colors duration-150 ease-in-out hover:bg-blue-50 hover:text-blue-700"
+            data-value={suggestion.value}
+            data-type={suggestion.type}
+            data-index={idx}
+            onmousedown={handleSuggestionClick}
+          >
+            <template if:true={suggestion.type}>
+              <span
+                class="inline-flex items-center justify-center shrink-0 w-[18px] text-sm"
+              >
+                <template if:false={suggestion.isField}>🗂️</template>
+                <template if:true={suggestion.isField}>📄</template>
+              </span>
+            </template>
+            <span class="font-mono font-medium leading-[1.2] break-words"
+              >{suggestion.label}</span
+            >
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+</template>

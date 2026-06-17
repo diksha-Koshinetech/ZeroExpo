@@ -1,0 +1,235 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   nestedFieldSelector — SLDS dual-listbox-compatible styling
+   Matches the visual language of lightning-dual-listbox exactly so the
+   primary-object editor looks identical to the related-datasource editor.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Container ────────────────────────────────────────────────────────────── */
+/* Container - matches slds-dueling-list__options */
+.nfs-container {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #dddbda;
+  border-radius: 0.25rem;
+  background: #ffffff;
+  font-size: 0.8125rem;
+  overflow: hidden;
+  height: 200px; /* fixed — matches Selected Fields panel */
+}
+
+/* ── Loading ──────────────────────────────────────────────────────────────── */
+.nfs-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  flex: 1;
+}
+
+/* ── Error ────────────────────────────────────────────────────────────────── */
+.nfs-error {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  background: #fef3f3;
+  color: #c23934;
+  font-size: 0.75rem;
+}
+
+/* ── Breadcrumb navigation ────────────────────────────────────────────────── */
+/* Slim pill-like nav bar, only visible when drilled in */
+.nfs-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0.2rem 0.5rem;
+  background: #f3f2f2;
+  border-bottom: 1px solid #dddbda;
+  flex-wrap: wrap;
+  min-height: 1.75rem;
+}
+
+.nfs-back-btn {
+  display: flex;
+  align-items: center;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #0176d3;
+  padding: 0 0.125rem;
+  border-radius: 2px;
+  flex-shrink: 0;
+  line-height: 1;
+}
+.nfs-back-btn:hover {
+  color: #014486;
+}
+
+.nfs-breadcrumb-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1px;
+}
+
+.nfs-breadcrumb-item {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.nfs-breadcrumb-link {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #0176d3;
+  font-size: 0.75rem;
+  padding: 0 0.125rem;
+  text-decoration: underline;
+}
+.nfs-breadcrumb-link:hover {
+  color: #014486;
+}
+
+.nfs-breadcrumb-current {
+  color: #080707;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0 0.125rem;
+}
+
+.nfs-breadcrumb-sep {
+  color: #aeaeae;
+}
+
+/* ── Search bar ───────────────────────────────────────────────────────────── */
+/* Sits ABOVE the bordered listbox — matches the related editor's Search Fields input */
+.nfs-search-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2rem;
+  padding: 0 0.5rem;
+  border: 1px solid #dddbda;
+  border-radius: 0.25rem;
+  background: #ffffff;
+  margin-bottom: 0.375rem;
+}
+
+.nfs-search-icon {
+  flex-shrink: 0;
+  color: #706e6b;
+}
+
+.nfs-search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 0.8125rem;
+  color: #080707;
+  background: transparent;
+  min-width: 0;
+}
+.nfs-search-input::placeholder {
+  color: #aeaeae;
+}
+
+/* ── Scrollable area ──────────────────────────────────────────────────────── */
+.nfs-scroll-area {
+  overflow-y: auto;
+  flex: 1;
+}
+
+/* ── Section header ───────────────────────────────────────────────────────── */
+/* Matches slds-listbox__item-group-name */
+.nfs-section-header {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.0625rem;
+  color: #3e3e3c;
+  padding: 0.4rem 0.75rem 0.2rem;
+  background: #ffffff;
+  line-height: 1.25rem;
+}
+
+/* ── Field list ───────────────────────────────────────────────────────────── */
+.nfs-field-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── Field row — matches slds-listbox__option ─────────────────────────────── */
+.nfs-field-row {
+  display: flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  min-height: 2rem;
+  cursor: pointer;
+  color: #080707;
+  font-size: 0.8125rem;
+  user-select: none;
+  transition: background 0.05s;
+}
+.nfs-field-row:hover {
+  background: #f3f2f2;
+}
+
+/* Highlighted = pending transfer via → button */
+.nfs-field-row--highlighted {
+  background: #0176d3;
+  color: #ffffff;
+}
+.nfs-field-row--highlighted:hover {
+  background: #014486;
+}
+
+/* Lookup drill-down row */
+.nfs-field-row--lookup {
+  color: #080707;
+}
+.nfs-field-row--lookup:hover {
+  background: #f3f2f2;
+}
+
+/* ── Row content ──────────────────────────────────────────────────────────── */
+.nfs-field-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.nfs-chevron {
+  flex-shrink: 0;
+  color: #aeaeae;
+}
+
+.nfs-highlight-arrow {
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* ── Max depth notice ─────────────────────────────────────────────────────── */
+.nfs-max-depth-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  color: #706e6b;
+  background: #fafaf9;
+  border-top: 1px solid #dddbda;
+}
+
+/* ── Empty state ──────────────────────────────────────────────────────────── */
+.nfs-empty {
+  padding: 1.25rem 0.75rem;
+  text-align: center;
+  color: #706e6b;
+  font-size: 0.8125rem;
+}

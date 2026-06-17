@@ -1,0 +1,526 @@
+<template>
+  <div class="flex flex-col gap-3">
+    <!-- ── Empty state ── -->
+    <template if:false={hasVisibility}>
+      <div
+        class="flex flex-col items-start gap-3 p-4 border border-dashed border-slate-300 rounded-lg bg-slate-50"
+      >
+        <div
+          class="text-xs font-medium text-blue-600 uppercase tracking-wider mb-0.5"
+        >
+          Visible When
+        </div>
+        <p class="text-sm font-semibold text-slate-700 m-0">
+          No visibility condition configured
+        </p>
+        <p class="text-xs text-slate-400 m-0">Element is always visible.</p>
+        <c-button variant="secondary" size="sm" onclick={handleAddClick}
+          >+ Add Visibility Condition</c-button
+        >
+      </div>
+    </template>
+
+    <!-- ── Condition card ── -->
+    <template if:true={hasVisibility}>
+      <div class="border border-slate-200 rounded-lg p-3 bg-white shadow-sm">
+        <div class="flex justify-between items-start gap-3">
+          <div class="flex flex-col gap-1 min-w-0">
+            <div
+              class="text-xs font-medium text-blue-600 uppercase tracking-wider mb-0.5"
+            >
+              Visible When
+            </div>
+            <div class="text-sm font-semibold text-slate-800 truncate">
+              {visibilityLabel}
+            </div>
+            <div class="text-xs text-slate-500 leading-relaxed">
+              {visibilitySummary}
+            </div>
+          </div>
+          <div class="flex gap-1.5 flex-shrink-0">
+            <c-button variant="secondary" size="sm" onclick={handleEditClick}
+              >Edit</c-button
+            >
+            <c-button
+              variant="destructive"
+              size="sm"
+              onclick={handleDetachClick}
+              >Remove</c-button
+            >
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- ── Modal ── -->
+    <template if:true={isModalOpen}>
+      <div
+        class="fixed inset-0 z-[9000] flex items-center justify-center bg-[rgba(15,23,42,0.5)] backdrop-blur-sm vp-backdrop-anim"
+      >
+        <div
+          class="flex flex-col w-[min(860px,96vw)] max-h-[90vh] bg-white rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.18),0_4px_16px_rgba(0,0,0,0.1)] overflow-hidden vp-modal-anim"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="vp-modal-title"
+        >
+          <!-- Header -->
+          <div
+            class="flex items-center justify-between px-6 py-4 border-b border-slate-200 flex-shrink-0"
+          >
+            <div class="flex items-center gap-2">
+              <template if:false={isModeSelect}>
+                <c-button
+                  class="vp-back-btn"
+                  variant="secondary"
+                  size="icon-sm"
+                  has-slot
+                  onclick={handleBackToSelect}
+                  title="Back"
+                  >&#8592;</c-button
+                >
+              </template>
+              <h2
+                id="vp-modal-title"
+                class="text-base font-bold text-slate-800 tracking-tight m-0"
+              >
+                {modalTitle}
+              </h2>
+            </div>
+          </div>
+
+          <!-- Body -->
+          <div
+            class="vp-modal-body flex flex-col gap-4 p-6 overflow-y-auto flex-1"
+          >
+            <!-- ── MODE_SELECT: pick an action ── -->
+            <template if:true={isModeSelect}>
+              <p class="text-sm text-slate-500 m-0">
+                How would you like to set the visibility condition for this
+                element?
+              </p>
+              <div class="flex flex-col gap-1.5">
+                <div class="vp-mode-option">
+                  <c-button
+                    variant="secondary"
+                    size="sm"
+                    label="Use Existing Condition"
+                    data-mode="use_existing"
+                    onclick={handleModeSelect}
+                    disabled={noExistingConditions}
+                  ></c-button>
+                  <p class="vp-mode-btn-desc">
+                    Pick from conditions already saved on this template.
+                  </p>
+                </div>
+                <div class="vp-mode-option">
+                  <c-button
+                    variant="secondary"
+                    size="sm"
+                    label="Create New Condition"
+                    data-mode="create"
+                    onclick={handleModeSelect}
+                  ></c-button>
+                  <p class="vp-mode-btn-desc">
+                    Define a brand-new condition and attach it to this element.
+                  </p>
+                </div>
+                <div class="vp-mode-option">
+                  <c-button
+                    variant="secondary"
+                    size="sm"
+                    label="Clone &amp; Edit Existing"
+                    data-mode="clone"
+                    onclick={handleModeSelect}
+                    disabled={noExistingConditions}
+                  ></c-button>
+                  <p class="vp-mode-btn-desc">
+                    Copy an existing condition, modify it, and save as new.
+                  </p>
+                </div>
+              </div>
+            </template>
+
+            <!-- ── MODE_USE_EXISTING ── -->
+            <template if:true={isModeUseExisting}>
+              <div class="grid gap-2.5 items-center vp-field-grid">
+                <label
+                  class="text-xs font-medium text-slate-500 whitespace-nowrap"
+                  >Condition</label
+                >
+                <c-select
+                  value={selectedExistingId}
+                  options={existingConditionOptions}
+                  onchange={handleExistingConditionChange}
+                ></c-select>
+              </div>
+
+              <!-- Read-only preview of selected condition -->
+              <template if:true={selectedExistingCondition}>
+                <div
+                  class="border border-slate-200 rounded-lg p-3 bg-slate-50 flex flex-col gap-1"
+                >
+                  <div
+                    class="text-xs font-semibold text-slate-600 uppercase tracking-wider"
+                  >
+                    Preview
+                  </div>
+                  <div class="text-sm font-semibold text-slate-800">
+                    {selectedExistingCondition.label}
+                  </div>
+                  <div class="text-xs text-slate-500">
+                    {selectedExistingConditionSummary}
+                  </div>
+                </div>
+              </template>
+            </template>
+
+            <!-- ── MODE_CREATE / MODE_CLONE / MODE_EDIT: editor ── -->
+            <template if:true={isEditorMode}>
+              <!-- Condition Name -->
+              <div class="grid gap-2.5 items-center vp-field-grid">
+                <label
+                  class="text-xs font-medium text-slate-500 whitespace-nowrap"
+                  >Condition Name</label
+                >
+                <c-input
+                  type="text"
+                  variant="default"
+                  value={editorModel.label}
+                  placeholder="e.g. Show when Closed Won"
+                  oninput={handleLabelChange}
+                ></c-input>
+              </div>
+
+              <!-- Clone source picker (shown only in clone mode) -->
+              <template if:true={isModeClone}>
+                <div class="grid gap-2.5 items-center vp-field-grid">
+                  <label
+                    class="text-xs font-medium text-slate-500 whitespace-nowrap"
+                    >Clone From</label
+                  >
+                  <c-select
+                    options={existingConditionOptions}
+                    onchange={handleCloneConditionChange}
+                  ></c-select>
+                </div>
+              </template>
+
+              <!-- Condition Type -->
+              <div class="grid gap-2.5 items-center vp-field-grid">
+                <label
+                  class="text-xs font-medium text-slate-500 whitespace-nowrap"
+                  >Condition Type</label
+                >
+                <c-select
+                  value={editorModel.type}
+                  options={conditionTypeOptions}
+                  onchange={handleTypeChange}
+                ></c-select>
+              </div>
+
+              <!-- Custom Logic -->
+              <template if:true={isCustomConditionType}>
+                <div class="grid gap-2.5 items-start vp-field-grid">
+                  <label
+                    class="text-xs font-medium text-slate-500 whitespace-nowrap pt-1"
+                    >Logic</label
+                  >
+                  <div class="flex flex-col gap-1.5">
+                    <c-input
+                      type="text"
+                      variant="default"
+                      value={editorModel.logic}
+                      placeholder="e.g. 1 AND (2 OR 3)"
+                      oninput={handleLogicChange}
+                    ></c-input>
+                    <p class="text-xs text-slate-400 m-0">
+                      Reference conditions by number. Example:
+                      <span class="font-mono bg-slate-100 px-1 rounded"
+                        >1 AND (2 OR 3)</span
+                      >
+                    </p>
+                  </div>
+                </div>
+              </template>
+
+              <!-- Conditions Table -->
+              <div
+                class="border border-slate-200 rounded-lg bg-white flex flex-col"
+              >
+                <div class="overflow-y-auto vp-table-scroll">
+                  <table class="w-full border-collapse vp-table">
+                    <thead class="sticky top-0 z-10">
+                      <tr>
+                        <th
+                          class="px-2 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-400 bg-slate-50 border-b border-slate-200 vp-th-num"
+                        >
+                          #
+                        </th>
+                        <th
+                          class="px-2.5 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-400 bg-slate-50 border-b border-slate-200"
+                        >
+                          Field
+                        </th>
+                        <th
+                          class="px-2.5 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-400 bg-slate-50 border-b border-slate-200 vp-th-op"
+                        >
+                          Operator
+                        </th>
+                        <th
+                          class="px-2.5 py-2 text-left text-xs font-semibold uppercase tracking-wider text-slate-400 bg-slate-50 border-b border-slate-200"
+                        >
+                          Value
+                        </th>
+                        <th
+                          class="px-2 py-2 bg-slate-50 border-b border-slate-200 vp-th-action"
+                        ></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <template
+                        for:each={editorRows}
+                        for:item="row"
+                        for:index="index"
+                      >
+                        <tr
+                          key={row.id}
+                          class="border-b border-slate-100 hover:bg-slate-50/60 transition-colors"
+                        >
+                          <td
+                            class="px-2 py-2 text-center text-xs font-medium text-slate-400"
+                          >
+                            {row.displayIndex}
+                          </td>
+                          <td class="px-2.5 py-2">
+                            <c-select
+                              value={row.field}
+                              options={fieldOptions}
+                              data-index={index}
+                              onchange={handleConditionFieldChange}
+                            ></c-select>
+                          </td>
+                          <td class="px-2.5 py-2">
+                            <c-select
+                              value={row.operator}
+                              options={row.operatorOptions}
+                              data-index={index}
+                              onchange={handleConditionOperatorChange}
+                            ></c-select>
+                          </td>
+                          <td class="px-2.5 py-2">
+                            <template if:false={row.hideValue}>
+                              <input
+                                class="vp-input vp-table-value-input"
+                                type="text"
+                                value={row.value}
+                                data-index={index}
+                                oninput={handleConditionValueChange}
+                                placeholder="Value"
+                                aria-label={row.valueAriaLabel}
+                              />
+                            </template>
+                            <template if:true={row.hideValue}>
+                              <span
+                                class="inline-flex items-center justify-center px-2 h-6 text-xs text-slate-400 bg-slate-100 border border-dashed border-slate-300 rounded"
+                                >—</span
+                              >
+                            </template>
+                          </td>
+                          <td class="px-2 py-2 text-center">
+                            <c-button
+                              variant="destructive"
+                              size="xs"
+                              data-index={index}
+                              onclick={handleDeleteCondition}
+                              >Delete</c-button
+                            >
+                          </td>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
+                <div
+                  class="flex px-3 py-2.5 border-t border-slate-200 bg-slate-50 flex-shrink-0 rounded-b-lg"
+                >
+                  <c-button
+                    variant="secondary"
+                    size="sm"
+                    onclick={handleAddCondition}
+                    disabled={isConditionLimitReached}
+                    >+ Add Row</c-button
+                  >
+                </div>
+              </div>
+            </template>
+            <!-- end isEditorMode -->
+          </div>
+
+          <!-- Inverse Visibility toggle — hidden in select mode and when warning is shown -->
+          <template if:false={isModeSelect}>
+            <template if:false={showMultiUseWarning}>
+              <div class="px-6 pb-2 flex items-center gap-3">
+                <c-checkbox
+                  label="Inverse Visibility"
+                  checked={inverseVisibility}
+                  onchange={handleInverseChange}
+                ></c-checkbox>
+                <span class="text-xs text-slate-400"
+                  >(when checked: condition true → element hidden)</span
+                >
+              </div>
+            </template>
+          </template>
+
+          <!-- Footer -->
+          <div
+            class="flex justify-end items-center gap-2 px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex-shrink-0"
+          >
+            <template if:true={saveValidationError}>
+              <p class="text-xs text-red-500 mr-auto m-0">
+                {saveValidationError}
+              </p>
+            </template>
+            <c-button variant="secondary" size="sm" onclick={handleCancel}
+              >Cancel</c-button
+            >
+            <template if:true={showFooterSaveButton}>
+              <c-button
+                variant="default"
+                size="sm"
+                onclick={handleSave}
+                disabled={isSaveDisabled}
+                >{saveButtonLabel}</c-button
+              >
+            </template>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+
+  <!-- ── Second-layer: Multi-use conflict confirmation modal ── -->
+  <template if:true={showMultiUseWarning}>
+    <div class="vp-conflict-overlay">
+      <div class="vp-conflict-backdrop"></div>
+      <section
+        role="alertdialog"
+        tabindex="-1"
+        aria-modal="true"
+        aria-labelledby="vp-conflict-title"
+        class="vp-conflict-card"
+      >
+        <!-- Visually-hidden accessible name for the alertdialog.
+             aria-labelledby targets this stable id regardless of which
+             step (warning vs clone-name) is currently shown. -->
+        <h2 id="vp-conflict-title" class="slds-assistive-text">
+          Conflict confirmation
+        </h2>
+        <!-- ── STEP 1: Warning ── -->
+        <template if:false={showCloneNameStep}>
+          <header class="border-b border-amber-100 bg-amber-50 px-5 py-4">
+            <h2
+              id="vp-conflict-title-warn"
+              class="text-base font-semibold text-amber-900"
+            >
+              Condition used in multiple places
+            </h2>
+          </header>
+
+          <div class="px-5 py-4 text-sm text-gray-700 space-y-2">
+            <p>
+              This condition is used in multiple places. Any changes made here
+              will impact <strong>all associated locations</strong>. Are you
+              sure you want to continue?
+            </p>
+            <ul class="text-xs text-gray-500 space-y-1 pl-4 list-disc">
+              <li>
+                <strong>Update</strong> — save changes to the existing condition
+                (affects all uses).
+              </li>
+              <li>
+                <strong>Clone &amp; Edit</strong> — save as a new condition with
+                a custom name; existing uses stay unchanged.
+              </li>
+            </ul>
+          </div>
+
+          <footer
+            class="flex items-center justify-end gap-2 border-t border-gray-200 bg-gray-50 px-5 py-3"
+          >
+            <c-button
+              variant="secondary"
+              size="sm"
+              onclick={handleWarningCancel}
+              >Cancel</c-button
+            >
+            <c-button
+              variant="destructive"
+              size="sm"
+              onclick={handleWarningContinue}
+              >Update</c-button
+            >
+            <c-button variant="default" size="sm" onclick={handleWarningClone}
+              >Clone</c-button
+            >
+          </footer>
+        </template>
+
+        <!-- ── STEP 2: Name input for clone ── -->
+        <template if:true={showCloneNameStep}>
+          <header class="border-b border-blue-100 bg-blue-50 px-5 py-4">
+            <h2
+              id="vp-conflict-title-clone"
+              class="text-base font-semibold text-blue-900"
+            >
+              Name the cloned condition
+            </h2>
+          </header>
+
+          <div class="px-5 py-4 space-y-3">
+            <p class="text-sm text-gray-600">
+              Enter a unique name for the new cloned condition. The original
+              condition will remain unchanged.
+            </p>
+            <div class="flex flex-col gap-1">
+              <label
+                class="text-xs font-medium text-gray-700"
+                for="vp-clone-name-input"
+                >Condition Name</label
+              >
+              <input
+                id="vp-clone-name-input"
+                class="vp-input vp-clone-name-input"
+                type="text"
+                value={cloneLabel}
+                placeholder="Enter a unique name..."
+                oninput={handleCloneNameChange}
+              />
+              <template if:true={cloneSaveError}>
+                <p class="text-xs text-red-500 mt-0.5">{cloneSaveError}</p>
+              </template>
+            </div>
+          </div>
+
+          <footer
+            class="flex items-center justify-end gap-2 border-t border-gray-200 bg-gray-50 px-5 py-3"
+          >
+            <c-button
+              variant="secondary"
+              size="sm"
+              onclick={handleCloneNameBack}
+              >&#8592; Back</c-button
+            >
+            <c-button
+              variant="default"
+              size="sm"
+              onclick={handleCloneNameConfirm}
+              disabled={isCloneSaveDisabled}
+              >Save Clone</c-button
+            >
+          </footer>
+        </template>
+      </section>
+    </div>
+  </template>
+</template>

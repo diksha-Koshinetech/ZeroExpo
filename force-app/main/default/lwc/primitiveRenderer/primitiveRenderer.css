@@ -1,0 +1,121 @@
+.primitive-renderer-root {
+  position: relative;
+}
+
+.primitive-card {
+  position: relative;
+  padding: 0.25rem 0;
+}
+
+.primitive-title {
+  margin-bottom: 0.5rem;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.primitive-input {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  outline: none;
+  padding: 0.5rem 0.75rem;
+}
+
+.primitive-text-input {
+  margin-bottom: 0.5rem;
+  color: #374151;
+  font-size: 0.875rem;
+}
+
+.primitive-href-input {
+  color: #4b5563;
+  font-size: 0.75rem;
+}
+
+.primitive-static-block {
+  position: relative;
+  padding: 0.25rem 0;
+}
+
+.primitive-static-box {
+  width: 100%;
+  border: 1px dashed #d1d5db;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  color: #6b7280;
+  font-size: 0.75rem;
+  background: #fff;
+}
+
+.primitive-divider {
+  width: 100%;
+  height: 1px;
+  background: #cbd5e1;
+}
+
+.primitive-page-break {
+  width: 100%;
+  border: 1px dashed #cbd5e1;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  color: #64748b;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: #f8fafc;
+}
+
+.suggestion-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 9999;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.suggestion-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #334155;
+  border-radius: 8px;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.suggestion-item:hover {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+.suggestion-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  font-size: 14px;
+}
+
+.suggestion-label {
+  font-family: "SF Mono", "Fira Code", Consolas, monospace;
+  font-weight: 500;
+  line-height: 1.2;
+  word-break: break-word;
+}

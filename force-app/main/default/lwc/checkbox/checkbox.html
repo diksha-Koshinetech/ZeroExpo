@@ -1,0 +1,14 @@
+<template>
+  <label class="cb-label">
+    <input
+      class="cb-input"
+      type="checkbox"
+      checked={checked}
+      disabled={disabled}
+      onchange={handleChange}
+    />
+    <template if:true={label}>
+      <span class="cb-text">{label}</span>
+    </template>
+  </label>
+</template>

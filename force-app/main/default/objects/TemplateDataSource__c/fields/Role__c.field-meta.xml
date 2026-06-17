@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Role__c</fullName>
+    <deprecated>false</deprecated>
+    <label>Role</label>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Primary</fullName>
+                <default>false</default>
+                <label>Primary</label>
+            </value>
+            <value>
+                <fullName>ChildQuery</fullName>
+                <default>false</default>
+                <label>Child Query</label>
+            </value>
+            <value>
+                <fullName>ParentLookup</fullName>
+                <default>false</default>
+                <label>Parent Lookup</label>
+            </value>
+            <value>
+                <fullName>Unrelated</fullName>
+                <default>false</default>
+                <label>Unrelated</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

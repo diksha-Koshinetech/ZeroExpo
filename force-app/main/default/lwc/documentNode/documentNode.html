@@ -1,0 +1,129 @@
+<template>
+  <div class={containerClass} onclick={handleSelect}>
+    <!-- Floating toolbar — above element on hover/selection -->
+    <div class="doc-node-toolbar">
+      <span
+        class="text-[9px] font-bold uppercase tracking-[0.5px] text-[#a5a39e] pr-2 border-r border-black/[0.08] mr-[2px]"
+        >{nodeTypeLabel}</span
+      >
+      <button class="doc-node-tb-btn" onclick={handleMoveUp} title="Move Up">
+        ↑
+      </button>
+      <button
+        class="doc-node-tb-btn"
+        onclick={handleMoveDown}
+        title="Move Down"
+      >
+        ↓
+      </button>
+      <button
+        class="doc-node-tb-btn"
+        onclick={handleDuplicate}
+        title="Duplicate"
+      >
+        ⎘
+      </button>
+      <button
+        class="doc-node-tb-btn doc-node-tb-btn--del"
+        onclick={handleDelete}
+        title="Delete"
+      >
+        ✕
+      </button>
+    </div>
+
+    <!-- Heading -->
+    <template if:true={isHeading}>
+      <c-heading-renderer
+        node={node}
+        section-id={sectionId}
+        merge-tokens={mergeTokens}
+        onchildupdate={handleChildUpdate}
+      ></c-heading-renderer>
+    </template>
+
+    <!-- Paragraph -->
+    <template if:true={isParagraph}>
+      <c-paragraph-renderer
+        node={node}
+        section-id={sectionId}
+        merge-tokens={mergeTokens}
+        onchildupdate={handleChildUpdate}
+      ></c-paragraph-renderer>
+    </template>
+
+    <!-- Inline Text -->
+    <template if:true={isText}>
+      <c-inline-text-renderer
+        node={node}
+        section-id={sectionId}
+        merge-tokens={mergeTokens}
+        onchildupdate={handleChildUpdate}
+      ></c-inline-text-renderer>
+    </template>
+
+    <!-- Primitive Nodes -->
+    <template if:true={isPrimitiveRendererNode}>
+      <c-primitive-renderer
+        node={node}
+        section-id={sectionId}
+        merge-tokens={mergeTokens}
+        onchildupdate={handleChildUpdate}
+      ></c-primitive-renderer>
+    </template>
+
+    <!-- List -->
+    <template if:true={isList}>
+      <c-list-renderer
+        node={node}
+        section-id={sectionId}
+        merge-tokens={mergeTokens}
+        onchildupdate={handleChildUpdate}
+      ></c-list-renderer>
+    </template>
+
+    <!-- Image -->
+    <template if:true={isImage}>
+      <c-zero-export-image-renderer
+        node={node}
+        section-id={sectionId}
+        template-id={templateId}
+        version-id={versionId}
+        image-upload-count={imageUploadCount}
+        onchildupdate={handleChildUpdate}
+        onrequestimageupload={handleRequestImageUpload}
+      ></c-zero-export-image-renderer>
+    </template>
+
+    <!-- Grid -->
+    <template if:true={isGrid}>
+      <c-grid-renderer
+        node={node}
+        section-id={sectionId}
+        selected-node-id={selectedNodeId}
+        merge-tokens={mergeTokens}
+        template-id={templateId}
+        version-id={versionId}
+        onchildupdate={handleChildUpdate}
+        onnodeselect={handleNodeSelectFromChild}
+      ></c-grid-renderer>
+    </template>
+
+    <!-- Table -->
+    <template if:true={isTable}>
+      <c-table-renderer
+        node={node}
+        section-id={sectionId}
+        merge-tokens={mergeTokens}
+        field-type-map={fieldTypeMap}
+        onchildupdate={handleChildUpdate}
+        onaddrow={handleAddRow}
+        ondeleterow={handleDeleteRow}
+        onaddcolumn={handleAddColumn}
+        ondeletecolumn={handleDeleteColumn}
+        oncolumnselect={handleColumnSelect}
+        onbodycellselect={handleBodyCellSelect}
+      ></c-table-renderer>
+    </template>
+  </div>
+</template>

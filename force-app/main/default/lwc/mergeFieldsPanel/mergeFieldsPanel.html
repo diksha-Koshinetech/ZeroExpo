@@ -1,0 +1,55 @@
+<template>
+  <div class="mf-root" style="max-height: calc(100vh - 240px)">
+    <!-- Search -->
+    <div class="mf-field-wrap">
+      <c-input
+        variant="filled"
+        type="search"
+        placeholder="Search merge fields..."
+        value={searchTerm}
+        icon-name="utility:search"
+        oninput={handleSearchInput}
+      ></c-input>
+    </div>
+
+    <!-- Data Source dropdown -->
+    <div class="mf-field-wrap">
+      <c-select
+        custom-class="mf-select"
+        value={selectedObject}
+        options={mergeObjectOptions}
+        onchange={handleObjectChange}
+      ></c-select>
+    </div>
+
+    <!-- Field groups -->
+    <template if:true={hasMergeFieldsForDisplay}>
+      <template for:each={mergeFieldGroupsForDisplay} for:item="group">
+        <div key={group.objectName}>
+          <div class="mf-group-title">{group.objectName}</div>
+          <template for:each={group.fields} for:item="field">
+            <div
+              key={field.key}
+              class="mf-item"
+              draggable="true"
+              data-token={field.token}
+              ondragstart={handleMergeFieldDragStart}
+              ondragend={handleMergeFieldDragEnd}
+              title={field.key}
+            >
+              <span class="mf-item-label">{field.label}</span>
+              <span class="mf-item-token">{field.token}</span>
+            </div>
+          </template>
+        </div>
+      </template>
+    </template>
+
+    <!-- Empty state -->
+    <template if:false={hasMergeFieldsForDisplay}>
+      <div class="mf-empty">
+        No merge fields available for the selected filter.
+      </div>
+    </template>
+  </div>
+</template>

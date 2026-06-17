@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:host {
+  display: block;
+  height: 70vh;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* Drop zone — invisible at rest, becomes a dashed blue "Drop here" pill on drag */
+.drop-zone {
+  position: relative;
+  background-color: transparent;
+  border: 2px dashed transparent;
+  border-radius: 8px;
+  height: 8px;
+  transition:
+    height 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+  overflow: visible;
+}
+
+/* Active drag-over state — matches demo .dz.hover */
+.drop-zone.drag-over {
+  background-color: #eef3ff;
+  border-color: #1664f5;
+  height: 44px;
+}
+
+/* "Drop here" label centered inside the zone */
+.drop-zone.drag-over::after {
+  content: "⊕  Drop here";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 11px;
+  font-weight: 600;
+  color: #1664f5;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Fix alignment of combobox in header - compensate for SLDS internal spacing */
+header lightning-combobox {
+  margin-top: -0.75rem;
+}
+
+header c-record-lookup {
+  display: flex;
+  align-items: center;
+}

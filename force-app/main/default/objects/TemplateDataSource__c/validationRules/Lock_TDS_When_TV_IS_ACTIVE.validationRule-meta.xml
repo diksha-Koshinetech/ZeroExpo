@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Lock_TDS_When_TV_IS_ACTIVE</fullName>
+    <active>true</active>
+    <errorConditionFormula>TemplateVersion__r.IsActive__c = TRUE</errorConditionFormula>
+    <errorMessage>You cannot create or edit Template Data Source because the related Template
+    Version is Active.</errorMessage>
+</ValidationRule>

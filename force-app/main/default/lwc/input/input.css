@@ -1,0 +1,98 @@
+:host {
+  display: block;
+}
+
+.input-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  width: 100%;
+}
+
+.input-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #52525b;
+  letter-spacing: 0.01em;
+}
+
+/* ── Wrapper holds the border, icon + input are flex siblings ── */
+.input-wrap {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 0.45rem;
+  background: #ffffff;
+  padding: 0 0.65rem;
+  gap: 0.4rem;
+  transition:
+    border-color 0.13s ease,
+    box-shadow 0.13s ease;
+}
+
+.input-wrap:focus-within {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.input-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  --lwc-colorTextIconDefault: #9ca3af;
+}
+
+::slotted([slot="prefix"]) {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  color: #9ca3af;
+  pointer-events: none;
+}
+
+.input-field {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0.44rem 0;
+  font-size: 0.8125rem;
+  font-family: inherit;
+  color: #18181a;
+}
+
+.input-field:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── Filled variant ── */
+.input-container--filled .input-wrap {
+  background: #f7f6f2;
+}
+
+.input-container--filled .input-wrap:focus-within {
+  background: #ffffff;
+  border-color: #1664f5;
+  box-shadow: 0 0 0 3px rgba(22, 100, 245, 0.1);
+}
+
+/* ── Default variant ── */
+.input-container--default .input-wrap {
+  background: #ffffff;
+  border-color: #d8d4ca;
+  border-radius: 0.45rem;
+  padding: 0 0.75rem;
+  height: 2.1rem;
+}
+
+.input-container--default .input-field {
+  padding: 0;
+}
+
+.input-container--default .input-wrap:focus-within {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}

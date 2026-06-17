@@ -1,0 +1,134 @@
+<template>
+  <div class="lookup-container relative w-full min-w-0">
+    <!-- Selected Record Pill -->
+    <template if:true={hasSelection}>
+      <div
+        class="record-inline-selected flex items-center w-full h-[1.45rem] min-w-0 pr-0"
+      >
+        <span
+          class="selected-label flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#18181a] text-[0.78rem] font-medium"
+          >{selectedLabel}</span
+        >
+        <c-button
+          class="clear-selected"
+          variant="ghost"
+          size="xs"
+          aria-label="Remove selection"
+          onclick={handleClearClick}
+          title="Remove selection"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </c-button>
+      </div>
+    </template>
+
+    <!-- Search Input -->
+    <template if:false={hasSelection}>
+      <div class="flex items-center w-full h-[1.45rem] min-w-0">
+        <input
+          class="search-input flex-1 w-full min-w-0"
+          type="text"
+          placeholder={placeholder}
+          value={searchTerm}
+          oninput={handleSearchInput}
+          onfocus={handleFocus}
+          onkeydown={handleKeyDown}
+          role="combobox"
+          aria-expanded={showDropdown}
+          aria-controls={listboxId}
+          aria-activedescendant={focusedOptionId}
+          aria-autocomplete="list"
+          autocomplete="off"
+        />
+      </div>
+    </template>
+
+    <!-- Dropdown Results -->
+    <template if:true={showDropdown}>
+      <div
+        class="lookup-dropdown absolute left-0 right-0 z-[9999] bg-white border border-[#e4ddd1] rounded-[var(--builder-control-radius,0.5rem)] shadow-[0_12px_24px_rgba(15,23,42,0.12)] max-h-[220px] overflow-y-auto"
+        style="top: calc(100% + 6px)"
+        role="listbox"
+        id={listboxId}
+      >
+        <template if:true={isSearching}>
+          <div class="py-3 text-center text-[#706e6b] text-[13px]">
+            Searching...
+          </div>
+        </template>
+
+        <template if:false={isSearching}>
+          <template if:true={hasResults}>
+            <template for:each={searchResultsForDisplay} for:item="result">
+              <div
+                key={result.id}
+                id={result.optionId}
+                class={result.computedClass}
+                data-record-id={result.id}
+                data-index={result.index}
+                onclick={handleOptionClick}
+                onmouseenter={handleOptionMouseEnter}
+                role="option"
+                aria-selected={result.isSelected}
+              >
+                <div class="flex items-center gap-2">
+                  <svg
+                    class="flex-shrink-0 text-[#5a5fcf]"
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"></path>
+                    <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"></path>
+                    <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"></path>
+                    <path d="M10 6h4"></path>
+                    <path d="M10 10h4"></path>
+                    <path d="M10 14h4"></path>
+                    <path d="M10 18h4"></path>
+                  </svg>
+                  <div>
+                    <div class="font-semibold text-[#16325c] text-[13px]">
+                      {result.label}
+                    </div>
+                    <template if:true={result.subtitle}>
+                      <div class="text-[11px] text-[#706e6b]">
+                        {result.subtitle}
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </template>
+
+          <template if:false={hasResults}>
+            <template if:true={hasSearched}>
+              <div class="py-3 text-center text-[#706e6b] text-[13px]">
+                No records found
+              </div>
+            </template>
+          </template>
+        </template>
+      </div>
+    </template>
+  </div>
+</template>

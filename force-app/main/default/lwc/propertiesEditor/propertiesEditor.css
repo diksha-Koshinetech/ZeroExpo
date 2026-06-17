@@ -1,0 +1,268 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.pe-root {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.pe-root::-webkit-scrollbar {
+  width: 4px;
+}
+
+.pe-root::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.07);
+  border-radius: 2px;
+}
+
+/* ── Selected chip ── */
+.pe-selected-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #eef3ff;
+  border: 1px solid #dce8ff;
+  border-radius: 7px;
+  padding: 7px 10px;
+  margin-bottom: 14px;
+}
+
+.pe-selected-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1664f5;
+  flex-shrink: 0;
+}
+
+.pe-selected-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1664f5;
+}
+
+/* ── Section group heading (SPACING / DIMENSIONS / TYPOGRAPHY / COLORS) ── */
+.pe-group-heading {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a5a39e;
+  margin: 14px 0 7px;
+}
+
+/* ── Every .mb-3 row: label left (68px) + input right (flex:1) ── */
+.pe-content .mb-3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.pe-content .mb-3 > label {
+  flex: 0 0 80px;
+  width: 80px;
+  margin: 0 !important;
+  font-size: 11px;
+  font-weight: 500;
+  color: #5f5e5b;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.pe-content .mb-3 > input,
+.pe-content .mb-3 > c-select,
+.pe-content .mb-3 > c-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Stack-row override: used for gap/column rows that need vertical layout */
+.pe-content .mb-3.pe-stack-row {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.pe-content .mb-3.pe-stack-row > label {
+  flex: none;
+  width: auto;
+}
+
+.pe-content .mb-3.pe-stack-row > input,
+.pe-content .mb-3.pe-stack-row > c-select,
+.pe-content .mb-3.pe-stack-row > c-input {
+  width: 100%;
+}
+
+/* Heading level row: slightly wider label */
+.pe-heading-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.pe-heading-row > label {
+  flex: 0 0 88px;
+  width: 88px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #5f5e5b;
+  margin: 0 !important;
+  white-space: nowrap;
+}
+
+.pe-heading-row > c-select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── All inputs inside pe-root ── */
+.pe-root input[type="text"],
+.pe-root input[type="url"],
+.pe-root input[type="number"],
+.pe-root input {
+  width: 100%;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 6px;
+  background: #f7f6f2;
+  color: #18181a;
+  font-size: 12px;
+  padding: 5px 9px;
+  min-height: 28px;
+  outline: none;
+  box-shadow: none;
+  font-family: inherit;
+  transition:
+    border-color 0.13s,
+    box-shadow 0.13s,
+    background 0.13s;
+}
+
+.pe-root input[type="text"]:focus,
+.pe-root input[type="url"]:focus,
+.pe-root input:focus {
+  border-color: #1664f5;
+  box-shadow: 0 0 0 3px rgba(22, 100, 245, 0.1);
+  background: #ffffff;
+}
+
+.pe-root input[readonly] {
+  opacity: 0.65;
+  cursor: default;
+}
+
+/* ── Inline link placeholder panel ── */
+.pe-root .rounded.border.border-gray-200.bg-gray-50.p-3 {
+  background: #f7f6f2;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  border-radius: 7px;
+  padding: 10px;
+}
+
+/* ── Quick style buttons row ── */
+.pe-quick-styles {
+  padding-bottom: 10px;
+}
+
+/* ── Utility color overrides ── */
+.pe-root .text-gray-400 {
+  color: #a5a39e;
+}
+.pe-root .text-gray-500 {
+  color: #7e7b74;
+}
+.pe-root .text-gray-600 {
+  color: #5f5e5b;
+}
+.pe-root .text-gray-700 {
+  color: #5f5e5b;
+}
+.pe-root .text-gray-900 {
+  color: #18181a;
+}
+.pe-root .border-gray-200 {
+  border-color: rgba(0, 0, 0, 0.07);
+}
+.pe-root .bg-gray-50 {
+  background: #f7f6f2;
+}
+.pe-root .bg-gray-100 {
+  background: #eeecea;
+}
+
+/* ── Section divider borders ── */
+.pe-root .border-b.border-gray-200 {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+}
+.pe-root .border-t.border-gray-200 {
+  border-top: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+/* ── Hint / description text ── */
+.pe-root p.text-xs {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #a5a39e;
+  margin-top: 4px;
+}
+
+/* ── Tailwind-like spacing helpers used in template ── */
+.pe-root .mb-4 {
+  margin-bottom: 14px;
+}
+.pe-root .pb-4 {
+  padding-bottom: 14px;
+}
+.pe-root .mt-1 {
+  margin-top: 4px;
+}
+.pe-root .mt-2 {
+  margin-top: 6px;
+}
+.pe-root .mt-4 {
+  margin-top: 14px;
+}
+.pe-root .pt-4 {
+  padding-top: 14px;
+}
+.pe-root .pb-8 {
+  padding-bottom: 20px;
+}
+.pe-root .mb-1 {
+  margin-bottom: 3px;
+}
+.pe-root .mb-2 {
+  margin-bottom: 6px;
+}
+.pe-root .mb-3 {
+  margin-bottom: 6px;
+}
+
+/* ── Section label above divider sections (Column Width, Section Label) ── */
+.pe-root label.block.text-xs.font-semibold {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #a5a39e;
+  margin-bottom: 6px;
+}
+
+/* Override tailwind block label inside mb-4 sections to NOT go inline */
+.pe-root .mb-4 > label.block,
+.pe-root .pb-4 > label.block {
+  display: block;
+  flex: none;
+  width: auto;
+}
+
+/* ── Space-y-4 gap between top-level sections ── */
+.pe-content.space-y-4 > * + * {
+  margin-top: 0;
+}

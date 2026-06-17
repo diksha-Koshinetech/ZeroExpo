@@ -1,0 +1,31 @@
+<template>
+  <div
+    class="grid grid-cols-4 gap-[6px]"
+    role="radiogroup"
+    aria-label="Page size preset"
+  >
+    <template for:each={presets} for:item="preset">
+      <button
+        key={preset.value}
+        class={preset.cardClass}
+        role="radio"
+        aria-checked={preset.isActive}
+        data-value={preset.value}
+        onclick={handleCardClick}
+        title={preset.label}
+      >
+        <div class="flex items-end justify-center h-[34px]">
+          <div class={preset.thumbClass} style={preset.thumbStyle}></div>
+        </div>
+        <div class="flex flex-col gap-[2px]">
+          <span class="text-[11px] font-semibold text-[#18181a] leading-none"
+            >{preset.label}</span
+          >
+          <span class="text-[9px] text-[#8f8a81] leading-[1.2]"
+            >{preset.dimensions}</span
+          >
+        </div>
+      </button>
+    </template>
+  </div>
+</template>

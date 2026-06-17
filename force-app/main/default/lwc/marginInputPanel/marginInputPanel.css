@@ -1,0 +1,8 @@
+:host {
+  display: block;
+}
+
+/* font-family: inherit not available as Tailwind utility */
+button {
+  font-family: inherit;
+}

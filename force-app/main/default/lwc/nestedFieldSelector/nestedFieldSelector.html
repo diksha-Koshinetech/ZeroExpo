@@ -1,0 +1,161 @@
+<template>
+  <template if:false={isLoading}>
+    <div class="nfs-search-wrapper">
+      <lightning-icon
+        icon-name="utility:search"
+        size="x-small"
+        class="nfs-search-icon"
+      ></lightning-icon>
+      <input
+        type="text"
+        class="nfs-search-input"
+        placeholder="Search by field label or API name"
+        value={_searchInputValue}
+        oninput={handleSearchChange}
+      />
+    </div>
+  </template>
+
+  <!-- Bordered listbox container -->
+  <div class="nfs-container">
+    <!-- Loading spinner -->
+    <template if:true={isLoading}>
+      <div class="nfs-loading">
+        <lightning-spinner
+          alternative-text="Loading fields"
+          size="small"
+        ></lightning-spinner>
+      </div>
+    </template>
+
+    <!-- Error state -->
+    <template if:true={hasError}>
+      <div class="nfs-error">
+        <lightning-icon
+          icon-name="utility:error"
+          size="x-small"
+          variant="error"
+        ></lightning-icon>
+        <span>{errorMessage}</span>
+      </div>
+    </template>
+
+    <template if:false={isLoading}>
+      <!-- Breadcrumb: only shown when drilled into a lookup object -->
+      <template if:true={hasBreadcrumb}>
+        <div class="nfs-breadcrumb">
+          <button
+            class="nfs-back-btn"
+            onclick={handleBackClick}
+            title="Go back"
+          >
+            <lightning-icon
+              icon-name="utility:chevronleft"
+              size="x-small"
+            ></lightning-icon>
+          </button>
+          <nav class="nfs-breadcrumb-nav" aria-label="Field navigation">
+            <template for:each={breadcrumbItems} for:item="crumb">
+              <span key={crumb.index} class="nfs-breadcrumb-item">
+                <template if:false={crumb.isLast}>
+                  <button
+                    class="nfs-breadcrumb-link"
+                    data-idx={crumb.index}
+                    onclick={handleBreadcrumbClick}
+                  >
+                    {crumb.label}
+                  </button>
+                  <lightning-icon
+                    icon-name="utility:chevronright"
+                    size="xx-small"
+                    class="nfs-breadcrumb-sep"
+                  ></lightning-icon>
+                </template>
+                <template if:true={crumb.isLast}>
+                  <span class="nfs-breadcrumb-current">{crumb.label}</span>
+                </template>
+              </span>
+            </template>
+          </nav>
+        </div>
+      </template>
+
+      <div class="nfs-scroll-area">
+        <!-- Lookup Related Records section -->
+        <template if:true={showLookupSection}>
+          <div class="nfs-section-header">Lookup Related Records</div>
+          <ul
+            class="nfs-field-list"
+            role="listbox"
+            aria-label="Lookup Related Records"
+          >
+            <template for:each={filteredLookupFields} for:item="lookup">
+              <li
+                key={lookup.relationshipName}
+                class="nfs-field-row nfs-field-row--lookup"
+                data-relname={lookup.relationshipName}
+                data-refobject={lookup.referencedObject}
+                data-label={lookup.label}
+                onclick={handleLookupClick}
+                role="option"
+              >
+                <span class="nfs-field-label">{lookup.label}</span>
+                <lightning-icon
+                  icon-name="utility:chevronright"
+                  size="xx-small"
+                  class="nfs-chevron"
+                ></lightning-icon>
+              </li>
+            </template>
+          </ul>
+        </template>
+
+        <!-- Record Fields section -->
+        <template if:true={hasDirectFields}>
+          <div class="nfs-section-header">Record Fields</div>
+          <ul class="nfs-field-list" role="listbox" aria-label="Record Fields">
+            <template for:each={filteredDirectFields} for:item="field">
+              <li
+                key={field.apiName}
+                class={field.rowClass}
+                data-path={field.path}
+                onclick={handleFieldClick}
+                role="option"
+                aria-selected={field.isHighlighted}
+              >
+                <span class="nfs-field-label">{field.label}</span>
+                <template if:true={field.isHighlighted}>
+                  <lightning-icon
+                    icon-name="utility:right"
+                    size="xx-small"
+                    class="nfs-highlight-arrow"
+                  ></lightning-icon>
+                </template>
+              </li>
+            </template>
+          </ul>
+        </template>
+
+        <!-- Max depth notice -->
+        <template if:true={atMaxDepth}>
+          <div class="nfs-max-depth-notice">
+            <lightning-icon
+              icon-name="utility:info"
+              size="x-small"
+            ></lightning-icon>
+            <span>Maximum navigation depth reached (5 levels).</span>
+          </div>
+        </template>
+
+        <!-- Empty state -->
+        <template if:false={hasDirectFields}>
+          <template if:false={hasLookupFields}>
+            <div class="nfs-empty">No fields found.</div>
+          </template>
+        </template>
+      </div>
+      <!-- end nfs-scroll-area -->
+    </template>
+  </div>
+  <!-- end nfs-container -->
+</template>

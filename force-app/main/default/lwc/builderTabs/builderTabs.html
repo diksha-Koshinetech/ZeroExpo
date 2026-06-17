@@ -1,0 +1,17 @@
+<template>
+  <div class={containerClass} role="tablist" aria-label={ariaLabel}>
+    <template for:each={tabsForDisplay} for:item="tab">
+      <button
+        key={tab.value}
+        class={tab.tabClass}
+        role="tab"
+        aria-selected={tab.isActiveString}
+        data-value={tab.value}
+        onclick={handleTabClick}
+        type="button"
+      >
+        {tab.label}
+      </button>
+    </template>
+  </div>
+</template>

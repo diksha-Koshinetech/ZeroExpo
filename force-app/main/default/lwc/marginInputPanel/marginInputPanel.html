@@ -1,0 +1,122 @@
+<template>
+  <div class="flex flex-col gap-[10px]">
+    <!-- Mode selector -->
+    <div
+      class="flex bg-[#eeecea] rounded-[7px] p-[2px] gap-[2px]"
+      role="group"
+      aria-label="Margin mode"
+    >
+      <template for:each={modes} for:item="m">
+        <button
+          key={m.value}
+          class={m.btnClass}
+          data-mode={m.value}
+          aria-pressed={m.isActive}
+          onclick={handleModeChange}
+          title={m.label}
+        >
+          {m.label}
+        </button>
+      </template>
+    </div>
+
+    <!-- Uniform mode -->
+    <template if:true={isUniform}>
+      <div class="w-1/2 min-w-0">
+        <c-length-input
+          label="All Margins"
+          name="uniform"
+          numeric-value={uniformValue}
+          unit={unit}
+          error={uniformError}
+          onchange={handleUniformChange}
+        ></c-length-input>
+      </div>
+    </template>
+
+    <!-- Vertical / Horizontal mode -->
+    <template if:true={isVH}>
+      <div class="flex gap-3">
+        <div class="flex-1 min-w-0">
+          <c-length-input
+            label="Vertical (top / bottom)"
+            name="vertical"
+            numeric-value={verticalValue}
+            unit={unit}
+            error={verticalError}
+            onchange={handleVerticalChange}
+          ></c-length-input>
+        </div>
+        <div class="flex-1 min-w-0">
+          <c-length-input
+            label="Horizontal (left / right)"
+            name="horizontal"
+            numeric-value={horizontalValue}
+            unit={unit}
+            error={horizontalError}
+            onchange={handleHorizontalChange}
+          ></c-length-input>
+        </div>
+      </div>
+    </template>
+
+    <!-- Independent mode — edge-mapped layout -->
+    <template if:true={isIndependent}>
+      <div class="flex flex-col gap-[6px]">
+        <!-- Top -->
+        <div class="flex justify-center">
+          <div class="w-[140px]">
+            <c-length-input
+              label="Top"
+              name="top"
+              numeric-value={top}
+              unit={unit}
+              error={topError}
+              onchange={handleTopChange}
+            ></c-length-input>
+          </div>
+        </div>
+        <!-- Middle row: Left | page box | Right -->
+        <div class="flex items-center justify-center gap-[6px]">
+          <div class="w-[140px]">
+            <c-length-input
+              label="Left"
+              name="left"
+              numeric-value={left}
+              unit={unit}
+              error={leftError}
+              onchange={handleLeftChange}
+            ></c-length-input>
+          </div>
+          <div
+            class="w-12 h-[60px] flex-shrink-0 border-[1.5px] border-[#a5a39e] rounded-[3px] bg-white"
+            aria-hidden="true"
+          ></div>
+          <div class="w-[140px]">
+            <c-length-input
+              label="Right"
+              name="right"
+              numeric-value={right}
+              unit={unit}
+              error={rightError}
+              onchange={handleRightChange}
+            ></c-length-input>
+          </div>
+        </div>
+        <!-- Bottom -->
+        <div class="flex justify-center">
+          <div class="w-[140px]">
+            <c-length-input
+              label="Bottom"
+              name="bottom"
+              numeric-value={bottom}
+              unit={unit}
+              error={bottomError}
+              onchange={handleBottomChange}
+            ></c-length-input>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+</template>

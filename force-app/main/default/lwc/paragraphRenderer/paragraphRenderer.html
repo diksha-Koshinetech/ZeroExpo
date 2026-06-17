@@ -1,0 +1,56 @@
+<template>
+  <div class="text-renderer-root">
+    <template if:true={showFormattedDisplay}>
+      <div
+        class="inline-format-display w-full text-sm text-gray-700 rounded px-2 py-1"
+        style={computedStyle}
+        lwc:dom="manual"
+        onclick={handleFormattedDisplayClick}
+      ></div>
+    </template>
+
+    <template if:true={showEditor}>
+      <textarea
+        class="inline-input-field w-full bg-transparent border-none outline-none resize-none text-sm text-gray-700 rounded px-2 py-1"
+        style={inputComputedStyle}
+        rows="1"
+        oninput={handleInput}
+        onchange={handleValueChange}
+        onkeydown={handleKeyDown}
+        onselect={handleTextSelectionChange}
+        onkeyup={handleInlineLinkCursorChange}
+        onclick={handleInlineLinkCursorChange}
+        ondragover={handleMergeTokenDragOver}
+        ondragleave={handleMergeTokenDragLeave}
+        ondrop={handleMergeTokenDrop}
+        onfocus={handleFocus}
+        onblur={handleBlur}
+      >
+{node.value}</textarea
+      >
+    </template>
+
+    <template if:true={showSuggestions}>
+      <div class="suggestion-dropdown">
+        <template for:each={suggestions} for:item="suggestion" for:index="idx">
+          <div
+            key={suggestion.value}
+            class="suggestion-item"
+            data-value={suggestion.value}
+            data-type={suggestion.type}
+            data-index={idx}
+            onmousedown={handleSuggestionClick}
+          >
+            <template if:true={suggestion.type}>
+              <span class="suggestion-icon">
+                <template if:false={suggestion.isField}>🗂️</template>
+                <template if:true={suggestion.isField}>📄</template>
+              </span>
+            </template>
+            <span class="suggestion-label">{suggestion.label}</span>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+</template>

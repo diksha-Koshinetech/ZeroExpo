@@ -1,0 +1,110 @@
+<template>
+  <div class="flex flex-col gap-[10px]">
+    <!-- Enable toggle row -->
+    <c-toggle-switch
+      size="small"
+      checked={enabled}
+      label={label.enabled}
+      onchange={handleToggle}
+    ></c-toggle-switch>
+
+    <!-- Controls — only shown when enabled -->
+    <template if:true={showControls}>
+      <!-- Position -->
+      <div class="flex flex-col gap-[6px]">
+        <div
+          class="text-[9px] font-semibold tracking-[0.04em] uppercase text-[#a5a39e]"
+        >
+          {label.position}
+        </div>
+        <div class="flex flex-col gap-[3px] bg-[#eeecea] rounded-[6px] p-[3px]">
+          <!-- Header row -->
+          <div class="flex gap-[3px]">
+            <template for:each={headerPositions} for:item="opt">
+              <button
+                key={opt.key}
+                class={opt.btnClass}
+                data-value={opt.value}
+                role="radio"
+                aria-checked={opt.isActive}
+                disabled={positionDisabled}
+                onclick={handlePositionClick}
+                title={opt.label}
+              >
+                {opt.label}
+              </button>
+            </template>
+          </div>
+          <!-- Footer row -->
+          <div class="flex gap-[3px]">
+            <template for:each={footerPositions} for:item="opt">
+              <button
+                key={opt.key}
+                class={opt.btnClass}
+                data-value={opt.value}
+                role="radio"
+                aria-checked={opt.isActive}
+                disabled={positionDisabled}
+                onclick={handlePositionClick}
+                title={opt.label}
+              >
+                {opt.label}
+              </button>
+            </template>
+          </div>
+        </div>
+        <!-- Advanced mode note -->
+        <template if:true={showAdvancedNote}>
+          <div
+            class="text-[9px] text-[#92400e] bg-[#fffbeb] border border-[#fcd34d] rounded-[4px] px-[7px] py-[4px] leading-[1.4]"
+          >
+            {label.advancedNote}
+          </div>
+        </template>
+      </div>
+
+      <!-- Format -->
+      <div class="flex flex-col gap-[6px]">
+        <div
+          class="text-[9px] font-semibold tracking-[0.04em] uppercase text-[#a5a39e]"
+        >
+          {label.format}
+        </div>
+        <div class="flex gap-[3px] bg-[#eeecea] rounded-[6px] p-[3px]">
+          <template for:each={formats} for:item="opt">
+            <button
+              key={opt.key}
+              class={opt.btnClass}
+              data-value={opt.value}
+              role="radio"
+              aria-checked={opt.isActive}
+              onclick={handleFormatClick}
+              title={opt.label}
+            >
+              {opt.label}
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <!-- Start from -->
+      <div class="flex flex-col gap-[6px]">
+        <div
+          class="text-[9px] font-semibold tracking-[0.04em] uppercase text-[#a5a39e]"
+        >
+          {label.startFrom}
+        </div>
+        <div class="w-[80px]">
+          <input
+            type="number"
+            min="1"
+            step="1"
+            value={startFromValue}
+            class="w-full border border-black/[0.12] rounded-md bg-[#f7f6f2] text-[#18181a] text-xs px-2 py-[5px] min-h-[28px] outline-none transition-[border-color,box-shadow,background] duration-[130ms] focus:bg-white focus:border-[#1664f5] focus:shadow-[0_0_0_3px_rgba(22,100,245,0.1)]"
+            oninput={handleStartFromChange}
+          />
+        </div>
+      </div>
+    </template>
+  </div>
+</template>

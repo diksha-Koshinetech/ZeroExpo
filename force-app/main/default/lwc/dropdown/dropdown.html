@@ -1,0 +1,68 @@
+<template>
+  <!-- Transparent backdrop — closes dropdown when clicking outside, shadow-DOM safe -->
+  <template if:true={isOpen}>
+    <div class="dropdown-scrim" onclick={handleScrimClick}></div>
+  </template>
+
+  <div class="dropdown-root">
+    <button
+      class={triggerClass}
+      type="button"
+      aria-haspopup="listbox"
+      aria-expanded={isOpen}
+      onclick={handleToggle}
+      title={title}
+    >
+      <template if:true={iconName}>
+        <lightning-icon
+          icon-name={iconName}
+          size="x-small"
+          class="dropdown-trigger-icon"
+        ></lightning-icon>
+      </template>
+      <span class="dropdown-trigger-label">{label}</span>
+      <lightning-icon
+        icon-name="utility:chevrondown"
+        size="xx-small"
+        class="dropdown-chevron"
+      ></lightning-icon>
+    </button>
+
+    <template if:true={isOpen}>
+      <div class={popoverClass} role="listbox">
+        <template if:true={heading}>
+          <div class="dropdown-heading">{heading}</div>
+        </template>
+        <div class="dropdown-list">
+          <template for:each={options} for:item="option">
+            <div
+              key={option.value}
+              class={option.itemClass}
+              role="option"
+              data-value={option.value}
+              onclick={handleSelect}
+            >
+              <div class="dropdown-item-row">
+                <span class="dropdown-item-label">{option.label}</span>
+                <template if:true={option.badge}>
+                  <c-badge
+                    label={option.badge}
+                    variant={option.badgeVariant}
+                  ></c-badge>
+                </template>
+              </div>
+              <template if:true={option.description}>
+                <div class="dropdown-item-description">
+                  {option.description}
+                </div>
+              </template>
+            </div>
+          </template>
+          <template if:false={hasOptions}>
+            <div class="dropdown-empty">{emptyLabel}</div>
+          </template>
+        </div>
+      </div>
+    </template>
+  </div>
+</template>

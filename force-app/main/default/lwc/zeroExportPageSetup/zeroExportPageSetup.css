@@ -1,0 +1,19 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* font-family: inherit on buttons — no Tailwind utility */
+button {
+  font-family: inherit;
+}
+
+/* thin scrollbar on controls panel — no Tailwind equivalent without plugin */
+.psu-controls::-webkit-scrollbar {
+  width: 4px;
+}
+.psu-controls::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.07);
+  border-radius: 2px;
+}

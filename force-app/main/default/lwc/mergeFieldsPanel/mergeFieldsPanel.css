@@ -1,0 +1,120 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.mf-root {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.mf-root::-webkit-scrollbar {
+  width: 4px;
+}
+
+.mf-root::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.07);
+  border-radius: 2px;
+}
+
+/* ── Search input ── */
+.mf-input {
+  width: 100%;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 7px;
+  padding: 7px 10px;
+  min-height: 34px;
+  background: #f7f6f2;
+  color: #18181a;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+  box-shadow: none;
+  margin-bottom: 8px;
+  transition:
+    border-color 0.13s,
+    box-shadow 0.13s,
+    background 0.13s;
+}
+
+.mf-input:focus {
+  border-color: #1664f5;
+  box-shadow: 0 0 0 3px rgba(22, 100, 245, 0.1);
+  background: #ffffff;
+}
+
+/* ── Data source dropdown — full width via c-select ── */
+.mf-field-wrap {
+  margin-bottom: 10px;
+}
+
+/* ── Group title (ACCOUNT / OWNER / SYSTEM) ── */
+.mf-group-title {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a5a39e;
+  margin: 12px 0 5px;
+}
+
+/* ── Each merge field row ── */
+.mf-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  border-radius: 7px;
+  background: #f7f6f2;
+  padding: 7px 9px;
+  margin-bottom: 4px;
+  cursor: grab;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+
+.mf-item:hover {
+  background: #eef3ff;
+  border-color: #dce8ff;
+}
+
+.mf-item:active {
+  cursor: grabbing;
+}
+
+.mf-item-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: #18181a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mf-item-token {
+  flex-shrink: 0;
+  max-width: 52%;
+  font-size: 10px;
+  font-family: "JetBrains Mono", "Courier New", monospace;
+  color: #1664f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Empty state ── */
+.mf-empty {
+  border: 1px dashed rgba(0, 0, 0, 0.12);
+  border-radius: 8px;
+  color: #a5a39e;
+  font-size: 12px;
+  padding: 20px 10px;
+  text-align: center;
+  margin-top: 8px;
+}

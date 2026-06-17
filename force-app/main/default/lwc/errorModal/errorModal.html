@@ -1,0 +1,18 @@
+<template>
+  <c-alert-dialog
+    visible={visible}
+    title={title}
+    role="alertdialog"
+    z-index={zIndex}
+    onclose={handleClose}
+  >
+    <div class="px-6 pb-4 pt-1">
+      <p class="text-sm text-gray-500 whitespace-pre-wrap break-words">
+        {message}
+      </p>
+    </div>
+    <c-button slot="footer" variant="secondary" size="sm" onclick={handleClose}>
+      Close
+    </c-button>
+  </c-alert-dialog>
+</template>

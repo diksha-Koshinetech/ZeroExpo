@@ -1,0 +1,71 @@
+.text-renderer-root {
+  position: relative;
+}
+
+.inline-format-display {
+  min-height: 2rem;
+  cursor: text;
+  max-width: 100%;
+  /* --di-text-ws is set by gridRenderer on collapsed columns to clip to a single line */
+  white-space: var(--di-text-ws, pre-wrap);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.inline-input-field {
+  max-width: 100%;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.suggestion-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 9999;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.suggestion-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #334155;
+  border-radius: 8px;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.suggestion-item:hover {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+.suggestion-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  font-size: 14px;
+}
+
+.suggestion-label {
+  font-family: "SF Mono", "Fira Code", Consolas, monospace;
+  font-weight: 500;
+  line-height: 1.2;
+  word-break: break-word;
+}

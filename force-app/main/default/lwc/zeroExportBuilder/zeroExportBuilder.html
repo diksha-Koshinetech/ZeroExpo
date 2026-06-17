@@ -1,0 +1,753 @@
+<template>
+  <div class="builder-root">
+    <header class="builder-header">
+      <div class="builder-header-tier builder-header-tier-primary">
+        <div class="builder-brand-block">
+          <div class="builder-brand-mark">
+            <lightning-icon
+              icon-name="utility:apps"
+              size="xx-small"
+              alternative-text="ZeroExport"
+            ></lightning-icon>
+          </div>
+          <div class="builder-brand-text">ZeroExport</div>
+        </div>
+
+        <div class="builder-header-divider"></div>
+
+        <!-- Normal mode: template lookup + version controls -->
+        <template if:false={isOverrideMode}>
+          <div class="builder-template-meta">
+            <span class="builder-meta-label">Template</span>
+            <div class="builder-template-select-wrap">
+              <c-template-lookup
+                value={selectedTemplate}
+                templates={templateOptions}
+                placeholder="Search templates..."
+                onchange={handleTemplateChange}
+                onclearrequest={handleTemplateClearRequest}
+                style="display: block; width: 100%; min-width: 0"
+              ></c-template-lookup>
+            </div>
+          </div>
+          <template if:true={hasTemplateSelected}>
+            <c-dropdown
+              label={selectedVersionLabel}
+              variant="default"
+              heading="Version History"
+              empty-label="No versions found"
+              value={versionState.selectedVersionId}
+              options={templateVersionsAsDropdownOptions}
+              onchange={handleVersionDropdownChange}
+              title="Open versions"
+            ></c-dropdown>
+            <c-badge
+              label={saveIndicatorLabel}
+              variant={saveIndicatorVariant}
+              dot
+            ></c-badge>
+          </template>
+        </template>
+
+        <!-- Override mode: orange indicator badge + read-only template name -->
+        <template if:true={isOverrideMode}>
+          <div class="builder-override-mode-badge">
+            <lightning-icon
+              icon-name="utility:record_create"
+              size="xx-small"
+              alternative-text="Override Mode"
+            ></lightning-icon>
+            <span>Override Mode</span>
+          </div>
+          <div class="builder-template-meta">
+            <span class="builder-meta-label">Template</span>
+            <span class="builder-override-template-name"
+              >{overrideModeTemplateName}</span
+            >
+          </div>
+        </template>
+
+        <div class="builder-tier-spacer"></div>
+
+        <div class="builder-primary-actions">
+          <template if:true={showActiveVersionBadge}>
+            <c-badge label="Active" variant="success" dot></c-badge>
+          </template>
+
+          <!-- Clear + Activate hidden in override mode -->
+          <template if:false={isOverrideMode}>
+            <c-button
+              class="builder-clear-button"
+              variant="secondary"
+              size="xs"
+              onclick={handleClearTemplate}
+              title="Clear template and start fresh"
+            >
+              <lightning-icon
+                icon-name="utility:refresh"
+                size="x-small"
+              ></lightning-icon>
+              Clear
+            </c-button>
+
+            <template if:true={showActivateButton}>
+              <c-button
+                variant="default"
+                size="xs"
+                onclick={handleActivateVersion}
+                disabled={isActivating}
+              >
+                <template if:true={isActivating}>Activating...</template>
+                <template if:false={isActivating}>Activate</template>
+              </c-button>
+            </template>
+          </template>
+
+          <!-- Save: always visible; label adapts to mode -->
+          <c-button
+            class="builder-save-button"
+            variant="success"
+            size="xs"
+            onclick={handleSaveCurrentTemplate}
+            title="Save current document as template"
+            custom-bg="#2563eb"
+            custom-color="#ffffff"
+          >
+            <lightning-icon
+              icon-name="utility:save"
+              size="x-small"
+              variant="inverse"
+            ></lightning-icon>
+            {saveButtonLabel}
+          </c-button>
+        </div>
+      </div>
+
+      <div class="builder-header-tier builder-header-tier-secondary">
+        <div class="builder-bench-label">Test Bench</div>
+        <div class="builder-header-mini-divider"></div>
+
+        <template if:true={showRecordSelector}>
+          <div class="builder-record-wrap">
+            <span class="builder-record-icon" aria-hidden="true">
+              <svg viewBox="0 0 16 16">
+                <circle cx="6.5" cy="6.5" r="4.5"></circle>
+                <line x1="10.2" y1="10.2" x2="14" y2="14"></line>
+              </svg>
+            </span>
+            <div class="builder-record-label">Record</div>
+            <div class="builder-record-lookup">
+              <template if:true={isOverrideMode}>
+                <span class="builder-record-static">{overrideRecordLabel}</span>
+              </template>
+              <template if:false={isOverrideMode}>
+                <c-record-lookup
+                  object-type={currentDataSource.primaryObject}
+                  search-fields={primaryObjectSearchFields}
+                  placeholder="Type to search..."
+                  onrecordselect={handleRecordSelect}
+                  style="flex: 1; min-width: 0"
+                ></c-record-lookup>
+              </template>
+            </div>
+          </div>
+          <div class="builder-header-mini-divider"></div>
+        </template>
+
+        <c-button
+          variant="success"
+          size="sm"
+          icon-name="utility:preview"
+          label="Preview"
+          onclick={handlePreviewPdf}
+          title="Preview"
+          custom-color="#ffffff"
+        ></c-button>
+        <c-toggle-switch
+          checked={_autoRefreshEnabled}
+          label={autoRefreshLabel}
+          title={autoRefreshTitle}
+          size="small"
+          onchange={handleToggleAutoRefresh}
+        ></c-toggle-switch>
+
+        <div class="builder-tier-spacer"></div>
+        <c-button
+          variant="success"
+          size="sm"
+          icon-name="utility:download"
+          label="Download PDF"
+          onclick={handleGeneratePDF}
+          title="Download PDF"
+          custom-color="#ffffff"
+        ></c-button>
+        <template if:true={showStandaloneLaunchButton}>
+          <c-button
+            class="builder-subnav-launch builder-secondary-launch"
+            variant="secondary"
+            size="xs"
+            onclick={handleOpenStandaloneBuilder}
+            title="Open builder without Salesforce header"
+          >
+            <lightning-icon
+              icon-name="utility:new_window"
+              size="x-small"
+              alternative-text="Open in New Screen"
+            ></lightning-icon>
+            <span>Open in New Screen</span>
+          </c-button>
+        </template>
+      </div>
+    </header>
+
+    <div class="builder-subnav">
+      <c-builder-tabs
+        class="builder-subnav-tabs"
+        variant="subnav"
+        aria-label="Builder sections"
+        items={builderTabItems}
+        value={activeTab}
+        onchange={handleTabChange}
+      ></c-builder-tabs>
+      <template if:true={isEditorTab}>
+        <div class="builder-subnav-status">
+          <span class="builder-subnav-selection">{selectedNodeStatusText}</span>
+        </div>
+      </template>
+    </div>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex overflow-hidden min-h-0 builder-workspace-shell">
+      <!-- Document Editor Tab -->
+      <template if:true={isEditorTab}>
+        <!-- Left Sidebar - Component Palette -->
+        <aside class="palette-sidebar">
+          <div class="palette-group">
+            <div class="palette-group-title">Section</div>
+
+            <div
+              class="palette-item"
+              draggable="true"
+              ondragstart={handleDragStart}
+              data-type="section"
+              title="Section"
+              onclick={handleAddSection}
+            >
+              <svg
+                class="palette-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <path d="M3 8h18"></path>
+                <path d="M8 8v13"></path>
+              </svg>
+              <span class="palette-item-label">Section</span>
+            </div>
+          </div>
+
+          <div class="palette-divider"></div>
+
+          <div class="palette-group">
+            <div class="palette-group-title">Text</div>
+
+            <div
+              class="palette-item"
+              draggable="true"
+              ondragstart={handleDragStart}
+              data-type="heading"
+              title="Heading"
+            >
+              <svg
+                class="palette-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M6 12h12M6 20V4M18 20V4"></path>
+              </svg>
+              <span class="palette-item-label">Heading</span>
+            </div>
+
+            <div
+              class="palette-item"
+              draggable="true"
+              ondragstart={handleDragStart}
+              data-type="paragraph"
+              title="Paragraph"
+            >
+              <svg
+                class="palette-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M13 4v16M17 4v16M19 4H9.5a4.5 4.5 0 0 0 0 9H13"></path>
+              </svg>
+              <span class="palette-item-label">Para</span>
+            </div>
+
+            <div
+              class="palette-item"
+              draggable="true"
+              ondragstart={handleDragStart}
+              data-type="text"
+              title="Text (Inline)"
+            >
+              <svg
+                class="palette-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <line x1="19" y1="4" x2="10" y2="4"></line>
+                <line x1="14" y1="20" x2="5" y2="20"></line>
+                <line x1="15" y1="4" x2="9" y2="20"></line>
+              </svg>
+              <span class="palette-item-label">Text</span>
+            </div>
+          </div>
+
+          <div class="palette-divider"></div>
+
+          <div class="palette-group">
+            <div class="palette-group-title">Layout</div>
+
+            <div
+              class="palette-item"
+              draggable="true"
+              ondragstart={handleDragStart}
+              data-type="lineBreak"
+              title="Line Break"
+            >
+              <svg
+                class="palette-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              <span class="palette-item-label">Divider</span>
+            </div>
+
+            <div
+              class="palette-item"
+              draggable="true"
+              ondragstart={handleDragStart}
+              data-type="list"
+              title="List"
+            >
+              <svg
+                class="palette-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <line x1="9" y1="6" x2="20" y2="6"></line>
+                <line x1="9" y1="12" x2="20" y2="12"></line>
+                <line x1="9" y1="18" x2="20" y2="18"></line>
+                <line x1="5" y1="6" x2="5" y2="6.01"></line>
+                <line x1="5" y1="12" x2="5" y2="12.01"></line>
+                <line x1="5" y1="18" x2="5" y2="18.01"></line>
+              </svg>
+              <span class="palette-item-label">List</span>
+            </div>
+
+            <div
+              class="palette-item"
+              draggable="true"
+              ondragstart={handleDragStart}
+              data-type="grid"
+              title="Grid Layout"
+            >
+              <svg
+                class="palette-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+                <path d="M12 3v18"></path>
+              </svg>
+              <span class="palette-item-label">Columns</span>
+            </div>
+
+            <div
+              class="palette-item"
+              draggable="true"
+              ondragstart={handleDragStart}
+              data-type="pageBreak"
+              title="Page Break"
+            >
+              <svg
+                class="palette-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                ></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+              </svg>
+              <span class="palette-item-label">Page</span>
+            </div>
+          </div>
+
+          <div class="palette-divider"></div>
+
+          <div class="palette-group">
+            <div class="palette-group-title">Data</div>
+
+            <div
+              class="palette-item"
+              draggable="true"
+              ondragstart={handleDragStart}
+              data-type="table"
+              title="Table"
+            >
+              <svg
+                class="palette-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M3 21V3h18v18H3zM3 9h18M9 3v18"></path>
+              </svg>
+              <span class="palette-item-label">Table</span>
+            </div>
+
+            <div
+              class="palette-item"
+              draggable="true"
+              ondragstart={handleDragStart}
+              data-type="image"
+              title="Image"
+            >
+              <svg
+                class="palette-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+                <circle cx="9" cy="9" r="2"></circle>
+                <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
+              </svg>
+              <span class="palette-item-label">Image</span>
+            </div>
+
+            <div
+              class="palette-item"
+              draggable="true"
+              ondragstart={handleDragStart}
+              data-type="link"
+              title="Link"
+            >
+              <svg
+                class="palette-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"
+                ></path>
+                <path
+                  d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
+                ></path>
+              </svg>
+              <span class="palette-item-label">Link</span>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Center - Canvas -->
+        <main class="flex-1 overflow-y-auto min-h-0 builder-canvas-main">
+          <div class="builder-canvas-inner">
+            <template for:each={sectionNodesForDisplay} for:item="section">
+              <div key={section.id} class="relative group">
+                <div
+                  class="absolute top-1/2 -translate-y-1/2 left-[calc(100%+60px)] inline-flex items-center gap-1.5 py-1 px-2.5 rounded-lg bg-[#f0ece4] border border-[#ccc5b8] z-[3] opacity-80 cursor-pointer transition-all group-hover:opacity-100 group-hover:bg-[#e8e3da] group-hover:border-[#b8b0a4] hover:opacity-100 hover:bg-[#e8e3da] hover:border-[#b8b0a4]"
+                  data-section-id={section.id}
+                  onclick={handleSectionHeaderClick}
+                  title="Select Section"
+                >
+                  <span
+                    class="builder-section-side-label text-xs font-bold tracking-widest uppercase text-[#6b6459] leading-none whitespace-nowrap"
+                    >S{section.sectionNumber}</span
+                  >
+                  <c-button
+                    class="builder-section-delete-side"
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Delete Section"
+                    data-section-id={section.id}
+                    onclick={handleDeleteSection}
+                    title="Delete Section"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="22"
+                      height="22"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      class="lucide lucide-trash2-icon lucide-trash-2 text-red-500"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="M10 11v6" />
+                      <path d="M14 11v6" />
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                      <path d="M3 6h18" />
+                      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                    </svg>
+                  </c-button>
+                </div>
+
+                <!-- Section Content Area -->
+                <div
+                  class={section.computedSectionBorderClass}
+                  style={section.computedSectionStyle}
+                  data-section-id={section.id}
+                  onclick={handleSectionHeaderClick}
+                  ondrop={handleSectionDrop}
+                  ondragover={handleDragOver}
+                >
+                  <template if:true={section.children.length}>
+                    <div class="space-y-0">
+                      <template
+                        for:each={section.children}
+                        for:item="child"
+                        for:index="childIndex"
+                      >
+                        <div key={child.id}>
+                          <!-- Drop zone before element -->
+                          <div
+                            class="drop-zone -mx-2 rounded transition-all"
+                            data-section-id={section.id}
+                            data-drop-index={childIndex}
+                            ondrop={handleDropBetween}
+                            ondragover={handleDragOver}
+                            ondragenter={handleDragEnter}
+                            ondragleave={handleDragLeave}
+                          ></div>
+                          <!-- Element -->
+                          <div>
+                            <c-document-node
+                              node={child}
+                              section-id={section.id}
+                              selected-node-id={selectedNodeId}
+                              merge-tokens={availableMergeTokens}
+                              field-type-map={_fieldTypeMap}
+                              template-id={currentTemplateRecordId}
+                              version-id={currentVersionId}
+                              image-upload-count={_imageUploadCount}
+                              is-override-mode={isOverrideMode}
+                              onnodeselect={handleNodeSelect}
+                              onchilddelete={handleChildDelete}
+                              onchildupdate={handleChildUpdate}
+                              onmoveup={handleMoveUp}
+                              onmovedown={handleMoveDown}
+                              onduplicatechild={handleDuplicateChild}
+                              onaddrow={handleAddRow}
+                              ondeleterow={handleDeleteRow}
+                              onaddcolumn={handleAddColumn}
+                              ondeletecolumn={handleDeleteColumn}
+                              oncolumnselect={handleColumnSelect}
+                              onbodycellselect={handleBodyCellSelect}
+                              onrequestimageupload={handleRequestImageUpload}
+                            ></c-document-node>
+                          </div>
+                        </div>
+                      </template>
+                      <!-- Drop zone after last element -->
+                      <div
+                        class="drop-zone -mx-2 rounded transition-all"
+                        data-section-id={section.id}
+                        data-drop-index={section.children.length}
+                        ondrop={handleDropBetween}
+                        ondragover={handleDragOver}
+                        ondragenter={handleDragEnter}
+                        ondragleave={handleDragLeave}
+                      ></div>
+                    </div>
+                  </template>
+
+                  <template if:false={section.children.length}>
+                    <div
+                      class="builder-section-empty"
+                      data-section-id={section.id}
+                      data-drop-index="0"
+                      ondrop={handleDropBetween}
+                      ondragover={handleDragOver}
+                    >
+                      <lightning-icon
+                        icon-name="utility:add"
+                        size="small"
+                      ></lightning-icon>
+                      <p class="builder-section-empty-text">
+                        Drag components here
+                      </p>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+          </div>
+        </main>
+
+        <!-- Right Sidebar - Properties Panel -->
+        <c-builder-sidebar-right
+          selected-node={selectedNode}
+          selected-node-id={selectedNodeId}
+          properties-panel-tab={propertiesPanelTab}
+          properties-tab-variant={propertiesPanelPropertiesTabVariant}
+          merge-fields-tab-variant={propertiesPanelMergeFieldsTabVariant}
+          available-merge-tokens={availableMergeTokens}
+          global-conditions={globalConditions}
+          condition-usage-counts={conditionUsageCounts}
+          onpaneltabchange={handlePropertiesPanelTabChange}
+          onclosepanel={handleCloseProperties}
+          onpropertiesupdate={handlePropertiesUpdate}
+          onvisibilityupdate={handleVisibilityUpdate}
+          onmergefielddragstart={handleMergeFieldDragStart}
+          onmergefielddragend={handleMergeFieldDragEnd}
+        ></c-builder-sidebar-right>
+      </template>
+
+      <!-- Data Sources Tab -->
+      <template if:true={isDataSourceTab}>
+        <div class="flex-1 overflow-y-auto data-source-tab-wrap">
+          <c-zero-export-data-source-config
+            source-config={currentDataSource}
+            has-template-selected={hasTemplateSelected}
+            is-read-only={isOverrideMode}
+            record-scope={currentRecordScope}
+            ondatasourcechange={handleDataSourceChange}
+            onsave={handleDataSourceSave}
+          ></c-zero-export-data-source-config>
+        </div>
+      </template>
+
+      <!-- Page Setup Tab -->
+      <template if:true={isPageSetupTab}>
+        <div class="flex-1 flex flex-col overflow-hidden">
+          <c-zero-export-page-setup
+            template-version-id={versionState.selectedVersionId}
+            onready={handlePageSetupReady}
+            onpagesetupchange={handlePageSetupChange}
+          ></c-zero-export-page-setup>
+        </div>
+      </template>
+
+      <!-- Templates Tab -->
+      <template if:true={isTemplatesTab}>
+        <div class="flex-1 overflow-y-auto data-source-tab-wrap">
+          <c-template-manager
+            templates={templatesForManager}
+            deactivating-template-id={_deactivatingTemplateId}
+            oncreatenew={handleCreateNewTemplate}
+            onload={handleTemplateFromManager}
+            onedit={handleEditTemplateFromManager}
+            ondelete={handleDeleteTemplateFromManager}
+            onduplicate={handleDuplicateTemplateFromManager}
+            ondeactivate={handleDeactivateTemplateFromManager}
+            onsave={handleSaveTemplateFromManager}
+            ondeleteversion={handleDeleteVersionFromManager}
+            onloadversions={handleLoadVersionsForModal}
+            onloadversionforduplicate={handleLoadVersionsForDuplicate}
+          ></c-template-manager>
+        </div>
+      </template>
+    </div>
+
+    <!-- Save Template Modal -->
+    <c-save-template-modal
+      default-category={defaultTemplateCategory}
+      category-options={saveTemplateCategoryOptions}
+      onsave={handleSaveTemplateModal}
+      oncancel={handleCancelSaveModal}
+    ></c-save-template-modal>
+
+    <c-unsaved-changes-modal
+      visible={showUnsavedTemplateChangeModal}
+      oncancel={handleCancelTemplateClear}
+      ondiscard={handleDiscardTemplateClear}
+    ></c-unsaved-changes-modal>
+
+    <c-unsaved-changes-modal
+      visible={showActivateUnsavedModal}
+      show-save
+      oncancel={handleCancelActivateUnsaved}
+      ondiscard={handleDiscardAndActivate}
+      onsave={handleSaveAndActivate}
+    ></c-unsaved-changes-modal>
+
+    <c-delete-section-modal
+      visible={showDeleteSectionModal}
+      heading="Delete Section"
+      message="This section and all content inside it will be deleted. Continue?"
+      confirm-label="Delete"
+      cancel-label="Cancel"
+      variant="destructive"
+      oncancel={handleCancelDeleteSection}
+      onconfirm={handleConfirmDeleteSection}
+    ></c-delete-section-modal>
+
+    <!-- Error Modal -->
+    <c-error-modal
+      visible={errorModalVisible}
+      title={errorModalTitle}
+      message={errorModalMessage}
+      onclose={handleErrorModalClose}
+    ></c-error-modal>
+
+    <!-- Image Upload Modal -->
+    <c-zero-export-image-upload-modal
+      visible={showImageUploadModal}
+      template-id={imageUploadTemplateId}
+      onclose={handleImageUploadClose}
+      onuploadcomplete={handleImageUploadComplete}
+    ></c-zero-export-image-upload-modal>
+  </div>
+</template>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Prevent_Edit_When_Active</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    PRIORVALUE(IsActive__c) = TRUE,
+    OR(
+        ISCHANGED(ContentDocumentId__c),
+        ISCHANGED(Description__c),
+        ISCHANGED(EnvironmentTag__c),
+        ISCHANGED(Template__c),
+        ISCHANGED(TemplateStructure__c),
+        ISCHANGED(Name)
+    )
+)</errorConditionFormula>
+    <errorMessage>Active Template Versions cannot be modified. Deactivate the record before
+    making changes.</errorMessage>
+</ValidationRule>

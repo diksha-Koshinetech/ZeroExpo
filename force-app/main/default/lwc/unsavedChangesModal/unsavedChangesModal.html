@@ -1,0 +1,53 @@
+<template>
+  <c-alert-dialog
+    visible={visible}
+    title="Unsaved Changes"
+    role="dialog"
+    onclose={handleCancel}
+  >
+    <div class="px-6 pb-4 pt-1 text-sm text-gray-500 space-y-1.5">
+      <p>You have unsaved changes in this template.</p>
+      <template if:true={showSave}>
+        <p class="text-justify leading-relaxed">
+          <span>Choose </span><strong class="font-medium text-gray-700">Save &amp; Activate</strong><span> to save your changes and activate, </span><strong class="font-medium text-gray-700">Discard &amp; Activate</strong><span> to activate without saving, or </span><strong class="font-medium text-gray-700">Cancel</strong><span> to go back.</span>
+        </p>
+      </template>
+      <template if:false={showSave}>
+        <p class="text-justify leading-relaxed">
+          <span>Choose </span><strong class="font-medium text-gray-700">Cancel</strong><span> to stay here and save first, or </span><strong class="font-medium text-gray-700">Discard Changes</strong><span> to clear the selection.</span>
+        </p>
+      </template>
+    </div>
+    <c-button
+      slot="footer"
+      variant="secondary"
+      size="sm"
+      onclick={handleCancel}
+    >
+      Cancel
+    </c-button>
+    <template if:true={showSave}>
+      <c-button
+        slot="footer"
+        variant="destructive"
+        size="sm"
+        onclick={handleDiscard}
+      >
+        Discard &amp; Activate
+      </c-button>
+      <c-button slot="footer" variant="default" size="sm" onclick={handleSave}>
+        Save &amp; Activate
+      </c-button>
+    </template>
+    <template if:false={showSave}>
+      <c-button
+        slot="footer"
+        variant="destructive"
+        size="sm"
+        onclick={handleDiscard}
+      >
+        Discard Changes
+      </c-button>
+    </template>
+  </c-alert-dialog>
+</template>

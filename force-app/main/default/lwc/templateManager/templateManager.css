@@ -1,0 +1,10 @@
+:host {
+  display: block;
+  height: auto;
+  overflow: visible;
+}
+
+/* last-child pseudo on dynamic rows cannot be expressed as a Tailwind utility */
+.tm-tr:last-child {
+  border-bottom: none;
+}

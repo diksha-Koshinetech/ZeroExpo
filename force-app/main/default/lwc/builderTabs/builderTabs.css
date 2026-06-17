@@ -1,0 +1,69 @@
+:host {
+  display: block;
+}
+
+/* ── Container ── */
+.tabs {
+  display: flex;
+  align-items: center;
+}
+
+.tabs--subnav {
+  gap: 0;
+  height: 100%;
+}
+
+/* ── Base tab button ── */
+.tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  white-space: nowrap;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+  outline: none;
+  flex-shrink: 0;
+}
+
+/* ─────────────────────────────
+   Subnav variant — underline style
+   ───────────────────────────── */
+.tab--subnav {
+  position: relative;
+  height: 2.65rem;
+  padding: 0 0.55rem;
+  font-size: 0.75rem;
+  color: #8d8374;
+  border-radius: 0;
+}
+
+.tab--subnav:hover {
+  color: #3f3a32;
+}
+
+.tab--subnav::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0.3rem;
+  right: 0.3rem;
+  height: 2px;
+  border-radius: 999px;
+  background: transparent;
+  transition: background-color 0.15s ease;
+}
+
+.tab--subnav.tab--active {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.tab--subnav.tab--active::after {
+  background: #2563eb;
+}

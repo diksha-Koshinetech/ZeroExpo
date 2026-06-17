@@ -1,0 +1,31 @@
+<template>
+  <div class="flex flex-col gap-[3px]">
+    <template if:true={label}>
+      <label class="text-[11px] font-medium text-[#5f5e5b] whitespace-nowrap"
+        >{label}</label
+      >
+    </template>
+    <div class="flex gap-1 items-center">
+      <input
+        class={inputClass}
+        type="number"
+        min="0"
+        step="0.1"
+        value={numericValue}
+        disabled={disabled}
+        aria-label={label}
+        oninput={handleNumericInput}
+      />
+      <select class="li-unit" disabled={disabled} onchange={handleUnitChange}>
+        <template for:each={unitOptions} for:item="opt">
+          <option key={opt.value} value={opt.value} selected={opt.selected}>
+            {opt.label}
+          </option>
+        </template>
+      </select>
+    </div>
+    <template if:true={hasError}>
+      <span class="text-[10px] text-red-600 leading-tight">{error}</span>
+    </template>
+  </div>
+</template>

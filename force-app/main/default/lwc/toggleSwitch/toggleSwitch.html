@@ -1,0 +1,19 @@
+<template>
+  <div class="flex items-center gap-[8px]">
+    <button
+      class={trackClass}
+      role="switch"
+      aria-checked={isChecked}
+      aria-label={label}
+      disabled={disabled}
+      onclick={handleClick}
+    >
+      <span class={knobClass}></span>
+    </button>
+    <template if:true={label}>
+      <span class="text-xs font-medium text-[#18181a] select-none"
+        >{label}</span
+      >
+    </template>
+  </div>
+</template>

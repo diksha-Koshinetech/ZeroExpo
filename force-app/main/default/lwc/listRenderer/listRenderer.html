@@ -1,0 +1,34 @@
+<template>
+  <div style={computedStyle}>
+    <div class="mb-2">
+      <c-select
+        value={listType}
+        options={listTypeOptions}
+        onchange={handleListTypeChange}
+      ></c-select>
+    </div>
+    <div class="list-editor-body">
+      <template for:each={editableListItems} for:item="listItem">
+        <div
+          key={listItem.id}
+          class="list-editor-row"
+          style={listItem.indentStyle}
+        >
+          <span class="list-editor-prefix">{listItem.prefix}</span>
+          <input
+            type="text"
+            class="list-item-input"
+            data-index={listItem.index}
+            value={listItem.text}
+            placeholder="Type item here…"
+            oninput={handleListItemInput}
+            onkeydown={handleListItemKeyDown}
+            ondragover={handleMergeTokenDragOver}
+            ondragleave={handleMergeTokenDragLeave}
+            ondrop={handleMergeTokenDrop}
+          />
+        </div>
+      </template>
+    </div>
+  </div>
+</template>

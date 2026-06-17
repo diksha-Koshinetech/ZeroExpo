@@ -1,0 +1,28 @@
+<template>
+  <c-alert-dialog
+    visible={visible}
+    title={heading}
+    role="alertdialog"
+    onclose={handleCancel}
+  >
+    <div class="px-6 pb-4 pt-1 text-sm text-gray-500">
+      <p>{message}</p>
+    </div>
+    <c-button
+      slot="footer"
+      variant="secondary"
+      size="sm"
+      onclick={handleCancel}
+    >
+      {cancelLabel}
+    </c-button>
+    <c-button
+      slot="footer"
+      variant={confirmButtonVariant}
+      size="sm"
+      onclick={handleConfirm}
+    >
+      {confirmLabel}
+    </c-button>
+  </c-alert-dialog>
+</template>

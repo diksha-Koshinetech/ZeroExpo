@@ -1,0 +1,155 @@
+<template>
+  <div class="flex flex-col h-full">
+    <!-- Orientation-change warning banner -->
+    <template if:true={orientationChanged}>
+      <div
+        class="flex items-center gap-[7px] px-[14px] py-2 bg-[#fffbeb] border-b border-[#fcd34d] text-[11px] font-medium text-[#92400e] flex-shrink-0"
+        role="status"
+      >
+        <svg
+          class="w-[14px] h-[14px] flex-shrink-0 text-[#d97706]"
+          viewBox="0 0 16 16"
+          fill="none"
+        >
+          <circle
+            cx="8"
+            cy="8"
+            r="7"
+            stroke="currentColor"
+            stroke-width="1.5"
+          />
+          <line
+            x1="8"
+            y1="5"
+            x2="8"
+            y2="9"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+          />
+          <circle cx="8" cy="11.5" r="0.75" fill="currentColor" />
+        </svg>
+        Changing orientation creates a new template version.
+      </div>
+    </template>
+
+    <!-- Two-pane workspace -->
+    <div class="flex flex-1 min-h-0 overflow-hidden">
+      <!-- Left: controls -->
+      <div
+        class="psu-controls w-1/2 flex flex-col border-r border-black/[0.12] overflow-y-auto"
+      >
+        <!-- Paper Size -->
+        <section class="px-[14px] pt-[14px] pb-[10px] flex flex-col gap-[10px]">
+          <div
+            class="text-[9px] font-bold tracking-[0.06em] uppercase text-[#a5a39e]"
+          >
+            Paper Size
+          </div>
+          <c-page-size-preset-selector
+            value={preset}
+            onchange={handlePresetChange}
+          ></c-page-size-preset-selector>
+
+          <!-- Dimension inputs — side by side -->
+          <div class="flex gap-3">
+            <div class="flex-1 min-w-0">
+              <c-length-input
+                label="Width"
+                name="width"
+                numeric-value={widthValue}
+                unit={dimUnit}
+                error={errors.width}
+                onchange={handleWidthChange}
+              ></c-length-input>
+            </div>
+            <div class="flex-1 min-w-0">
+              <c-length-input
+                label="Height"
+                name="height"
+                numeric-value={heightValue}
+                unit={dimUnit}
+                error={errors.height}
+                onchange={handleHeightChange}
+              ></c-length-input>
+            </div>
+          </div>
+        </section>
+
+        <div class="h-px bg-black/[0.07] flex-shrink-0"></div>
+
+        <!-- Orientation -->
+        <section class="px-[14px] pt-[14px] pb-[10px] flex flex-col gap-[10px]">
+          <div
+            class="text-[9px] font-bold tracking-[0.06em] uppercase text-[#a5a39e]"
+          >
+            Orientation
+          </div>
+          <c-orientation-toggle
+            value={orientation}
+            onchange={handleOrientationChange}
+          ></c-orientation-toggle>
+        </section>
+
+        <div class="h-px bg-black/[0.07] flex-shrink-0"></div>
+
+        <!-- Margins -->
+        <section class="px-[14px] pt-[14px] pb-[10px] flex flex-col gap-[10px]">
+          <div
+            class="text-[9px] font-bold tracking-[0.06em] uppercase text-[#a5a39e]"
+          >
+            Margins
+          </div>
+          <c-margin-input-panel
+            mode={marginMode}
+            top={margins.top}
+            right={margins.right}
+            bottom={margins.bottom}
+            left={margins.left}
+            unit={margins.unit}
+            errors={errors.margins}
+            onmodechange={handleMarginModeChange}
+            onchange={handleMarginChange}
+          ></c-margin-input-panel>
+        </section>
+
+        <div class="h-px bg-black/[0.07] flex-shrink-0"></div>
+
+        <!-- Page Numbering -->
+        <section class="px-[14px] pt-[14px] pb-[10px] flex flex-col gap-[10px]">
+          <div
+            class="text-[9px] font-bold tracking-[0.06em] uppercase text-[#a5a39e]"
+          >
+            {labelPageNumbering}
+          </div>
+          <c-page-numbering-panel
+            enabled={pageNumbering.enabled}
+            position={pageNumbering.position}
+            format={pageNumbering.format}
+            start-from={pageNumbering.startFrom}
+            advanced-mode={advancedMode}
+            onchange={handlePageNumberingChange}
+          ></c-page-numbering-panel>
+        </section>
+      </div>
+
+      <!-- Right: live preview -->
+      <div
+        class="w-1/2 bg-[#f4f3f0] flex items-center justify-center overflow-hidden"
+      >
+        <c-page-preview
+          width={widthCss}
+          height={heightCss}
+          margin-top={marginTopCss}
+          margin-right={marginRightCss}
+          margin-bottom={marginBottomCss}
+          margin-left={marginLeftCss}
+          numbering-enabled={pageNumbering.enabled}
+          numbering-position={pageNumbering.position}
+          numbering-format={pageNumbering.format}
+          numbering-start-from={pageNumbering.startFrom}
+        ></c-page-preview>
+      </div>
+    </div>
+  </div>
+</template>

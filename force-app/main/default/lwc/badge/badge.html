@@ -1,0 +1,11 @@
+<template>
+  <span class={computedClass}>
+    <template if:true={dotVisible}>
+      <span class="badge-dot"></span>
+    </template>
+    <template if:true={label}>
+      <span class="badge-label">{label}</span>
+    </template>
+    <slot></slot>
+  </span>
+</template>

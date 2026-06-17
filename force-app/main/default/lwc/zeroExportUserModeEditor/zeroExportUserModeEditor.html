@@ -1,0 +1,39 @@
+<template>
+  <div class="h-full w-full flex flex-col">
+    <template if:true={isLoading}>
+      <div class="h-full w-full flex items-center justify-center bg-gray-50">
+        <lightning-spinner
+          alternative-text="Loading override..."
+          size="medium"
+        ></lightning-spinner>
+      </div>
+    </template>
+
+    <template if:false={isLoading}>
+      <c-zero-export-builder
+        read-only-mode={readOnlyMode}
+        initial-document-nodes={documentNodes}
+        template-context={templateContext}
+        record-context={recordContext}
+        override-mode-template-name={templateName}
+        override-record-label={recordLabel}
+        ondocumentchange={handleDocumentChange}
+        onsaverequest={handleSaveRequest}
+      ></c-zero-export-builder>
+    </template>
+
+    <c-error-modal
+      visible={errorModalVisible}
+      title={errorModalTitle}
+      message={errorModalMessage}
+      onclose={handleErrorModalClose}
+    ></c-error-modal>
+
+    <c-override-save-modal
+      visible={showSaveModal}
+      oncancel={handleSaveModalCancel}
+      ondiscard={handleSaveModalDiscard}
+      onsave={handleSaveModalSave}
+    ></c-override-save-modal>
+  </div>
+</template>

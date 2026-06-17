@@ -1,0 +1,682 @@
+<template>
+  <div class="bg-transparent">
+    <div class="px-6 py-4 border-b border-gray-200">
+      <h2 class="text-lg font-bold text-gray-900">Data Source Configuration</h2>
+      <p class="text-sm text-gray-500 m-0">
+        Configure which Salesforce objects and fields power this template.
+      </p>
+    </div>
+    <div class="p-6">
+      <template if:false={hasTemplateSelected}>
+        <div
+          class="bg-white border border-dashed border-gray-200 rounded-2xl shadow-sm p-12 text-center"
+        >
+          <lightning-icon
+            icon-name="utility:choice"
+            size="large"
+            class="mb-3"
+          ></lightning-icon>
+          <p class="m-0 text-sm font-semibold text-gray-800">Select Template</p>
+          <p class="mt-1.5 text-xs text-gray-400">
+            Select a template first to view and manage its data sources.
+          </p>
+        </div>
+      </template>
+
+      <template if:true={hasTemplateSelected}>
+        <template lwc:if={showListPanel}>
+          <!-- Top Section: Primary Object -->
+          <section class="mb-8">
+            <div
+              class="mb-2 text-xs font-bold tracking-widest uppercase text-gray-500"
+            >
+              Primary Object
+            </div>
+            <template if:true={primaryDataSource}>
+              <div
+                class="bg-white border border-gray-100 rounded-2xl shadow-sm px-4 py-3 flex items-start justify-between gap-4"
+              >
+                <div class="min-w-0 flex-1">
+                  <p class="m-0 text-sm font-semibold text-gray-800">
+                    Primary Object: {primaryObjectLabel}
+                  </p>
+                  <p class="mt-0.5 text-xs text-gray-400">
+                    {primaryObjectLabel} · {primarySelectedKeys.length} fields
+                    selected
+                  </p>
+                  <template if:true={primarySelectedKeys.length}>
+                    <div class="flex flex-wrap gap-1 mt-2">
+                      <template for:each={primarySelectedKeys} for:item="field">
+                        <span
+                          key={field}
+                          class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-medium border border-blue-100"
+                        >
+                          {field}
+                        </span>
+                      </template>
+                    </div>
+                  </template>
+                </div>
+                <template if:false={isReadOnly}>
+                  <div class="flex items-center gap-2 flex-shrink-0">
+                    <c-button
+                      variant="secondary"
+                      size="xs"
+                      label="Edit"
+                      data-id={primaryDataSource.id}
+                      onclick={handleEditDataSource}
+                    ></c-button>
+                  </div>
+                </template>
+              </div>
+            </template>
+          </section>
+
+          <!-- Bottom Section: Other Data Sources -->
+          <section>
+            <div
+              class="mb-2 text-xs font-bold tracking-widest uppercase text-gray-500"
+            >
+              Other Data Sources
+            </div>
+            <template if:false={isReadOnly}>
+              <div class="mb-2">
+                <c-button
+                  variant="secondary"
+                  size="xs"
+                  icon-name="utility:add"
+                  label="New Data Source"
+                  onclick={handleCreateNewDataSource}
+                ></c-button>
+              </div>
+            </template>
+
+            <!-- Create New Data Source Panel -->
+            <template if:true={showNewDsPanel}>
+              <div
+                class="bg-blue-50 border border-blue-200 rounded-2xl p-3 mb-2"
+              >
+                <!-- Step 1: Role Dropdown -->
+                <lightning-combobox
+                  name="newDsRole"
+                  label="Select Role"
+                  placeholder="-- Select Role --"
+                  value={newDsRole}
+                  options={roleOptions}
+                  onchange={handleNewDsRoleChange}
+                ></lightning-combobox>
+
+                <!-- Step 2: Search + Results (only shown after role is selected) -->
+                <template if:true={newDsRoleSelected}>
+                  <div class="mt-1.5">
+                    <c-input
+                      type="search"
+                      placeholder="Search objects..."
+                      value={newDsSearch}
+                      icon-name="utility:search"
+                      oninput={handleNewDsSearchChange}
+                    ></c-input>
+                  </div>
+
+                  <template if:true={newDsLoading}>
+                    <p class="mt-1 text-xs text-gray-400">Loading...</p>
+                  </template>
+
+                  <template if:false={newDsLoading}>
+                    <template if:true={showNewDsSearchPrompt}>
+                      <p class="mt-1 text-xs text-gray-400">
+                        Type in search to see matching objects.
+                      </p>
+                    </template>
+                    <template if:true={hasNewDsResults}>
+                      <div
+                        class="mt-1 max-h-48 overflow-y-auto border border-gray-200 rounded-xl bg-white"
+                      >
+                        <template
+                          for:each={filteredNewDsObjects}
+                          for:item="obj"
+                        >
+                          <div
+                            key={obj.apiName}
+                            class="flex items-center justify-between gap-4 px-4 py-3 border-b border-gray-100 last:border-b-0 hover:bg-gray-50"
+                          >
+                            <div class="min-w-0">
+                              <p
+                                class="m-0 text-sm font-semibold text-gray-800"
+                              >
+                                {obj.label}
+                              </p>
+                              <p class="mt-0.5 text-xs text-gray-400">
+                                {obj.apiName}
+                              </p>
+                              <template if:true={obj.roleLabel}>
+                                <p class="mt-0.5 text-xs text-gray-400">
+                                  Role: {obj.roleLabel}
+                                </p>
+                              </template>
+                              <template if:true={obj.relationshipName}>
+                                <p class="mt-0.5 text-xs text-gray-300">
+                                  Relation: {obj.relationshipName}
+                                </p>
+                              </template>
+                            </div>
+                            <c-button
+                              variant="default"
+                              size="xs"
+                              data-api-name={obj.apiName}
+                              data-label={obj.label}
+                              data-plural-label={obj.pluralLabel}
+                              data-relationship-name={obj.relationshipName}
+                              onclick={handleAddNewDs}
+                            >
+                              Add
+                            </c-button>
+                          </div>
+                        </template>
+                      </div>
+                    </template>
+                    <template if:true={showNewDsNoResults}>
+                      <p class="mt-1 text-xs text-gray-400">
+                        No objects found for this role.
+                      </p>
+                    </template>
+                  </template>
+                </template>
+              </div>
+            </template>
+
+            <template if:true={hasRelatedDataSources}>
+              <div class="flex flex-col gap-2">
+                <template
+                  for:each={relatedDataSourcesFormatted}
+                  for:item="item"
+                >
+                  <div key={item.id} class={item.rowClass}>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <p class="m-0 text-sm font-semibold text-gray-800">
+                          {item.label}
+                        </p>
+                        <c-badge
+                          label={item.roleLabel}
+                          variant="neutral"
+                        ></c-badge>
+                        <template if:true={item.hasQueryAlias}>
+                          <c-badge
+                            label={item.queryAlias}
+                            variant="info"
+                          ></c-badge>
+                        </template>
+                      </div>
+                      <p class="mt-0.5 text-xs text-gray-400">
+                        {item.objectLabel}
+                      </p>
+                      <p class="mt-0.5 text-xs text-gray-400">
+                        {item.keyCountLabel}
+                      </p>
+                      <template if:true={item.selectedKeys.length}>
+                        <div class="flex flex-wrap gap-1 mt-2">
+                          <template
+                            for:each={item.selectedKeys}
+                            for:item="field"
+                          >
+                            <span
+                              key={field}
+                              class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-medium border border-blue-100"
+                            >
+                              {field}
+                            </span>
+                          </template>
+                        </div>
+                      </template>
+                    </div>
+                    <template if:false={isReadOnly}>
+                      <div class="flex items-center gap-2 flex-shrink-0">
+                        <c-button
+                          variant="secondary"
+                          size="xs"
+                          label="Edit"
+                          data-id={item.id}
+                          onclick={handleEditDataSource}
+                        ></c-button>
+                        <c-button
+                          variant="ghost"
+                          size="xs"
+                          label="Remove"
+                          data-id={item.id}
+                          onclick={handleRemoveDataSource}
+                        ></c-button>
+                      </div>
+                    </template>
+                  </div>
+                </template>
+              </div>
+            </template>
+            <template if:false={hasRelatedDataSources}>
+              <div
+                class="bg-white border border-dashed border-gray-200 rounded-2xl px-4 py-5 text-center"
+              >
+                <p class="m-0 text-sm font-semibold text-gray-700">
+                  No related data sources found
+                </p>
+                <p class="mt-1.5 text-xs text-gray-400">
+                  Try adding a new data source above.
+                </p>
+              </div>
+            </template>
+          </section>
+        </template>
+
+        <template lwc:elseif={showEditorPanel}>
+          <section
+            class="bg-white border border-gray-100 rounded-[0.85rem] p-6 shadow-sm"
+          >
+            <div class="flex items-center justify-between mb-4">
+              <h4 class="m-0 text-base font-bold text-[#18181a]">
+                <template if:true={isEditorPrimary}
+                  >Edit Primary Object</template
+                >
+                <template if:false={isEditorPrimary}
+                  >Edit Related Data Source</template
+                >
+              </h4>
+              <c-button
+                variant="secondary"
+                size="sm"
+                onclick={handleBackToList}
+              >
+                Close Editor
+              </c-button>
+            </div>
+
+            <template if:true={hasEditorSelection}>
+              <div class="flex flex-col gap-4">
+                <!-- Related data source: label + object selector (unchanged) -->
+                <template if:false={isEditorPrimary}>
+                  <lightning-input
+                    type="text"
+                    label="Data Source Label"
+                    value={editorDraft.label}
+                    onchange={handleEditorLabelChange}
+                  ></lightning-input>
+
+                  <template if:true={isMultipleScope}>
+                    <div
+                      class="grid grid-cols-1 max-w-[16rem] gap-3 items-end mb-4"
+                    >
+                      <c-input
+                        label="Tag Name"
+                        value={editorDraft.tag}
+                        placeholder="e.g. primaryContact"
+                        onchange={handleTagChange}
+                      ></c-input>
+                    </div>
+                  </template>
+
+                  <lightning-combobox
+                    name="editorObject"
+                    label="Object"
+                    placeholder="Select Object"
+                    value={editorDraft.objectApiName}
+                    options={objectOptions}
+                    onchange={handleEditorObjectChange}
+                    disabled={isEditorObjectDisabled}
+                  ></lightning-combobox>
+
+                  <!-- Hierarchical field picker (same as primary object editor) -->
+                  <div class="nfs-fields-section">
+                    <span class="nfs-fields-label">Fields</span>
+                    <div class="nfs-editor-layout">
+                      <div class="nfs-editor-left">
+                        <p class="nfs-panel-label">Available Fields</p>
+                        <c-nested-field-selector
+                          object-api-name={editorDraft.objectApiName}
+                          selected-fields={editorDraft.selectedKeys}
+                          onfieldhighlighted={handleFieldHighlighted}
+                        ></c-nested-field-selector>
+                      </div>
+
+                      <div class="nfs-editor-arrows">
+                        <c-button
+                          variant="ghost"
+                          size="icon-sm"
+                          has-slot
+                          disabled={isAddDisabled}
+                          title="Add highlighted field"
+                          aria-label="Add field"
+                          onclick={handleAddAvailableField}
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <polygon
+                              points="18,12 6,3 6,21"
+                              fill="currentColor"
+                            />
+                          </svg>
+                        </c-button>
+                        <c-button
+                          variant="ghost"
+                          size="icon-sm"
+                          has-slot
+                          disabled={isRemoveDisabled}
+                          title="Remove highlighted field"
+                          aria-label="Remove field"
+                          onclick={handleRemoveSelectedField}
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <polygon
+                              points="6,12 18,3 18,21"
+                              fill="currentColor"
+                            />
+                          </svg>
+                        </c-button>
+                      </div>
+
+                      <div class="nfs-editor-right">
+                        <p class="nfs-panel-label">Selected Fields</p>
+                        <div
+                          class="nfs-selected-list"
+                          role="listbox"
+                          aria-label="Selected Fields"
+                        >
+                          <template if:true={hasSelectedKeys}>
+                            <ul class="nfs-selected-ul">
+                              <template
+                                for:each={selectedKeyItems}
+                                for:item="item"
+                              >
+                                <li
+                                  key={item.path}
+                                  class={item.rowClass}
+                                  data-path={item.path}
+                                  onclick={handleSelectedFieldClick}
+                                  role="option"
+                                  aria-selected={item.isActive}
+                                >
+                                  <span
+                                    class="nfs-selected-label"
+                                    title={item.path}
+                                    >{item.label}</span
+                                  >
+                                </li>
+                              </template>
+                            </ul>
+                          </template>
+                          <template if:false={hasSelectedKeys}>
+                            <div class="nfs-selected-empty">
+                              No fields selected
+                            </div>
+                          </template>
+                        </div>
+                      </div>
+
+                      <div class="nfs-editor-moves">
+                        <c-button
+                          variant="ghost"
+                          size="icon-sm"
+                          has-slot
+                          disabled={isMoveUpDisabled}
+                          title="Move up"
+                          aria-label="Move up"
+                          onclick={handleMoveSelectedUp}
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <polygon
+                              points="12,6 21,18 3,18"
+                              fill="currentColor"
+                            />
+                          </svg>
+                        </c-button>
+                        <c-button
+                          variant="ghost"
+                          size="icon-sm"
+                          has-slot
+                          disabled={isMoveDownDisabled}
+                          title="Move down"
+                          aria-label="Move down"
+                          onclick={handleMoveSelectedDown}
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <polygon
+                              points="12,18 3,6 21,6"
+                              fill="currentColor"
+                            />
+                          </svg>
+                        </c-button>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+
+                <!-- Primary object: hierarchical nestedFieldSelector + Selected Fields panel -->
+                <template if:true={isEditorPrimary}>
+                  <template if:true={isMultipleScope}>
+                    <div
+                      class="grid grid-cols-1 max-w-[16rem] gap-3 items-end mb-4"
+                    >
+                      <c-input
+                        label="Tag Name"
+                        value={editorDraft.tag}
+                        placeholder="e.g. primaryRecord"
+                        onchange={handleTagChange}
+                      ></c-input>
+                    </div>
+                  </template>
+                  <div class="nfs-fields-section">
+                    <span class="nfs-fields-label">Fields</span>
+                    <div class="nfs-editor-layout">
+                      <!-- LEFT: Hierarchical field picker -->
+                      <div class="nfs-editor-left">
+                        <p class="nfs-panel-label">Available Fields</p>
+                        <c-nested-field-selector
+                          object-api-name={editorDraft.objectApiName}
+                          selected-fields={editorDraft.selectedKeys}
+                          onfieldhighlighted={handleFieldHighlighted}
+                        ></c-nested-field-selector>
+                      </div>
+
+                      <!-- MIDDLE: Transfer arrows — bare triangles matching SLDS dueling-list -->
+                      <div class="nfs-editor-arrows">
+                        <c-button
+                          variant="ghost"
+                          size="icon-sm"
+                          has-slot
+                          disabled={isAddDisabled}
+                          title="Add highlighted field"
+                          aria-label="Add field"
+                          onclick={handleAddAvailableField}
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <polygon
+                              points="18,12 6,3 6,21"
+                              fill="currentColor"
+                            />
+                          </svg>
+                        </c-button>
+                        <c-button
+                          variant="ghost"
+                          size="icon-sm"
+                          has-slot
+                          disabled={isRemoveDisabled}
+                          title="Remove highlighted field"
+                          aria-label="Remove field"
+                          onclick={handleRemoveSelectedField}
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <polygon
+                              points="6,12 18,3 18,21"
+                              fill="currentColor"
+                            />
+                          </svg>
+                        </c-button>
+                      </div>
+
+                      <!-- RIGHT: Selected fields list -->
+                      <div class="nfs-editor-right">
+                        <p class="nfs-panel-label">Selected Fields</p>
+                        <div
+                          class="nfs-selected-list"
+                          role="listbox"
+                          aria-label="Selected Fields"
+                        >
+                          <template if:true={hasSelectedKeys}>
+                            <ul class="nfs-selected-ul">
+                              <template
+                                for:each={selectedKeyItems}
+                                for:item="item"
+                              >
+                                <li
+                                  key={item.path}
+                                  class={item.rowClass}
+                                  data-path={item.path}
+                                  onclick={handleSelectedFieldClick}
+                                  role="option"
+                                  aria-selected={item.isActive}
+                                >
+                                  <span
+                                    class="nfs-selected-label"
+                                    title={item.path}
+                                    >{item.label}</span
+                                  >
+                                </li>
+                              </template>
+                            </ul>
+                          </template>
+                          <template if:false={hasSelectedKeys}>
+                            <div class="nfs-selected-empty">
+                              No fields selected
+                            </div>
+                          </template>
+                        </div>
+                      </div>
+
+                      <!-- FAR RIGHT: Move up/down — same position as SLDS dueling-list -->
+                      <div class="nfs-editor-moves">
+                        <c-button
+                          variant="ghost"
+                          size="icon-sm"
+                          has-slot
+                          disabled={isMoveUpDisabled}
+                          title="Move up"
+                          aria-label="Move up"
+                          onclick={handleMoveSelectedUp}
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <polygon
+                              points="12,6 21,18 3,18"
+                              fill="currentColor"
+                            />
+                          </svg>
+                        </c-button>
+                        <c-button
+                          variant="ghost"
+                          size="icon-sm"
+                          has-slot
+                          disabled={isMoveDownDisabled}
+                          title="Move down"
+                          aria-label="Move down"
+                          onclick={handleMoveSelectedDown}
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <polygon
+                              points="12,18 3,6 21,6"
+                              fill="currentColor"
+                            />
+                          </svg>
+                        </c-button>
+                      </div>
+                    </div>
+                    <!-- end nfs-editor-layout -->
+                  </div>
+                  <!-- end nfs-fields-section -->
+
+                  <!-- WHERE / ORDER BY / LIMIT — only for primary, only in Multiple scope -->
+                  <template if:true={isMultipleScope}>
+                    <div
+                      class="grid grid-cols-[2fr_1fr_0.6fr] gap-3 items-end mb-4 mt-4"
+                    >
+                      <c-input
+                        label="WHERE Clause"
+                        value={editorDraft.filterClause}
+                        placeholder="e.g. IsActive = true"
+                        onchange={handleFilterClauseChange}
+                      ></c-input>
+                      <c-input
+                        label="ORDER BY"
+                        value={editorDraft.orderByClause}
+                        placeholder="e.g. CreatedDate DESC"
+                        onchange={handleOrderByChange}
+                      ></c-input>
+                      <c-input
+                        type="number"
+                        label="LIMIT"
+                        value={editorDraft.limitClause}
+                        placeholder="e.g. 10"
+                        onchange={handleLimitChange}
+                      ></c-input>
+                    </div>
+                  </template>
+                </template>
+              </div>
+            </template>
+          </section>
+        </template>
+      </template>
+    </div>
+  </div>
+</template>

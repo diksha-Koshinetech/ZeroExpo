@@ -1,0 +1,23 @@
+<template>
+  <button
+    class={computedClass}
+    type={type}
+    disabled={disabled}
+    onclick={handleClick}
+    aria-label={computedAriaLabel}
+    style={computedStyle}
+  >
+    <template lwc:if={iconName}>
+      <lightning-icon
+        icon-name={iconName}
+        size="x-small"
+        class="btn-icon"
+        variant={computedIconVariant}
+      ></lightning-icon>
+    </template>
+    <template lwc:if={label}>
+      <span class="btn-label">{label}</span>
+    </template>
+    <slot></slot>
+  </button>
+</template>

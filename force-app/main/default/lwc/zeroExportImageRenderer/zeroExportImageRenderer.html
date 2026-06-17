@@ -1,0 +1,46 @@
+<template>
+  <div class="image-renderer-root">
+    <!-- Image preview -->
+    <template if:true={node.value}>
+      <img
+        src={node.value}
+        alt="Builder image preview"
+        style={computedStyle}
+        class="image-renderer-preview"
+      />
+    </template>
+    <template if:false={node.value}>
+      <div class="image-renderer-placeholder">No image selected</div>
+    </template>
+
+    <!-- URL input -->
+    <input
+      type="text"
+      class="image-renderer-url-input"
+      placeholder="https://example.com/image.png"
+      value={node.value}
+      oninput={handleInput}
+      onchange={handleValueChange}
+      onblur={handleBlur}
+    />
+
+    <!-- Action buttons — always visible -->
+    <div class="image-renderer-actions">
+      <c-button
+        label="Upload Image"
+        variant="secondary"
+        size="sm"
+        icon-name="utility:upload"
+        onbuttonclick={handleOpenUpload}
+      ></c-button>
+
+      <c-dropdown
+        label={imageDropdownLabel}
+        options={imageDropdownOptions}
+        empty-label={dropdownEmptyLabel}
+        variant="ghost"
+        onchange={handleImageSelect}
+      ></c-dropdown>
+    </div>
+  </div>
+</template>

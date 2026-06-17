@@ -1,0 +1,28 @@
+<template>
+  <div class={containerClass}>
+    <template if:true={label}>
+      <label class="input-label">{label}</label>
+    </template>
+    <div class={wrapClass}>
+      <slot name="prefix"></slot>
+      <template if:true={iconName}>
+        <lightning-icon
+          icon-name={iconName}
+          size="xx-small"
+          class="input-icon"
+        ></lightning-icon>
+      </template>
+      <input
+        class="input-field"
+        type={type}
+        placeholder={placeholder}
+        value={value}
+        disabled={disabled}
+        oninput={handleInput}
+        onchange={handleChange}
+        onfocus={handleFocus}
+        onblur={handleBlur}
+      />
+    </div>
+  </div>
+</template>

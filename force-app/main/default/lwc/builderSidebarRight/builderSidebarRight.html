@@ -1,0 +1,85 @@
+<template>
+  <aside class="builder-panel">
+    <template if:true={selectedNode}>
+      <div class="builder-panel-inner">
+        <div class="builder-panel-header">
+          <div class="builder-panel-tabs-wrap">
+            <c-builder-tabs
+              class="builder-panel-tabs"
+              variant="subnav"
+              aria-label="Builder side panel tabs"
+              items={panelTabItems}
+              value={propertiesPanelTab}
+              onchange={handlePanelTabChange}
+            ></c-builder-tabs>
+          </div>
+          <c-button
+            class="panel-close-btn"
+            variant="panel-close"
+            size="icon-sm"
+            icon-name="utility:close"
+            onclick={handleCloseClick}
+            title="Close panel"
+          ></c-button>
+        </div>
+
+        <div class="builder-panel-content">
+          <template if:true={isPropertiesTabActive}>
+            <template if:true={isTableColumn}>
+              <c-table-column-editor
+                class="builder-panel-child"
+                node={selectedNode}
+                onupdate={handlePropertiesUpdate}
+              ></c-table-column-editor>
+            </template>
+            <template if:false={isTableColumn}>
+              <c-properties-editor
+                class="builder-panel-child"
+                data-key={selectedNodeId}
+                node={selectedNode}
+                active-tab="properties"
+                onupdate={handlePropertiesUpdate}
+              ></c-properties-editor>
+            </template>
+          </template>
+
+          <template if:true={isMergeFieldsTabActive}>
+            <c-merge-fields-panel
+              class="builder-panel-child"
+              search-term={searchTerm}
+              selected-object={selectedObject}
+              merge-object-options={mergeObjectOptions}
+              merge-field-groups-for-display={mergeFieldGroupsForDisplay}
+              has-merge-fields-for-display={hasMergeFieldsForDisplay}
+              onsearchinput={handleMergeFieldSearchInput}
+              onobjectchange={handleMergeObjectSelectChange}
+              onmergefielddragstart={handleMergeFieldDragStart}
+              onmergefielddragend={handleMergeFieldDragEnd}
+            ></c-merge-fields-panel>
+          </template>
+
+          <template if:true={isVisibilityTabActive}>
+            <c-visibility-panel
+              class="builder-panel-child"
+              node={selectedNode}
+              available-merge-tokens={availableMergeTokens}
+              global-conditions={globalConditions}
+              condition-usage-counts={conditionUsageCounts}
+              onvisibilityupdate={handleVisibilityUpdate}
+            ></c-visibility-panel>
+          </template>
+        </div>
+      </div>
+    </template>
+
+    <template if:false={selectedNode}>
+      <div class="builder-empty-state">
+        <lightning-icon
+          icon-name="utility:settings"
+          size="large"
+        ></lightning-icon>
+        <p class="builder-empty-text">Select a component to edit properties</p>
+      </div>
+    </template>
+  </aside>
+</template>

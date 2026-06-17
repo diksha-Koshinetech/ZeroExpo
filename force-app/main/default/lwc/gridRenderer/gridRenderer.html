@@ -1,0 +1,227 @@
+<template>
+  <div style="position: relative">
+    <div class="flex items-center justify-end gap-3 mb-2">
+      <div class="flex items-center gap-3">
+        <span
+          class="text-xs font-semibold text-gray-400 uppercase tracking-wide"
+        >
+          Auto Fill By Width
+        </span>
+        <c-button
+          variant="default"
+          size="sm"
+          onclick={handleGridAddColumn}
+          title="Add Column"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          Add Column
+        </c-button>
+      </div>
+    </div>
+
+    <div
+      class="border border-dashed border-slate-300 rounded-[10px] bg-slate-50 p-[10px] min-w-0"
+      style={gridComputedStyle}
+    >
+      <template for:each={gridRows} for:item="row">
+        <div
+          key={row.id}
+          class="w-full min-w-0"
+          data-grid-row
+          style={row.rowStyle}
+          ondragover={handleGridRowDragOver}
+        >
+          <template for:each={row.columns} for:item="column">
+            <div
+              key={column.id}
+              class={column.slotClass}
+              style={column.slotCombinedStyle}
+              data-column-id={column.id}
+              onclick={handleGridColumnSelect}
+              ondragover={handleGridDragOver}
+              ondragleave={handleGridDragLeave}
+              ondrop={handleGridDrop}
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span
+                    class="block text-slate-500 text-[12px] font-semibold tracking-wide uppercase"
+                    >{column.label}</span
+                  >
+                  <span
+                    class="block mt-0.5 text-slate-400 text-[11px] font-medium"
+                    >{column.widthLabel}</span
+                  >
+                </div>
+                <template if:true={canDeleteGridColumns}>
+                  <c-button
+                    variant="destructive"
+                    size="xs"
+                    data-column-id={column.id}
+                    onclick={handleDeleteGridColumn}
+                    title="Delete Column"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="10"
+                      height="10"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <line x1="18" y1="6" x2="6" y2="18"></line>
+                      <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                  </c-button>
+                </template>
+              </div>
+
+              <div class={column.nestedClass} style={column.nestedStyle}>
+                <template for:each={column.interleavedItems} for:item="item">
+                  <template if:true={item.isDropZone}>
+                    <div
+                      key={item.id}
+                      class={item.dropZoneClass}
+                      data-column-id={item.columnId}
+                      data-drop-index={item.dropIndex}
+                      ondragenter={handleColumnDropZoneDragEnter}
+                      ondragover={handleColumnDropZoneDragOver}
+                      ondragleave={handleColumnDropZoneDragLeave}
+                      ondrop={handleColumnDropZoneDrop}
+                    >
+                      <template if:true={item.isActive}>
+                        <span
+                          class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[11px] font-semibold text-[#1664f5] tracking-[0.3px] whitespace-nowrap pointer-events-none select-none"
+                          >{labels.dropHere}</span
+                        >
+                      </template>
+                    </div>
+                  </template>
+                  <template if:true={item.isBlock}>
+                    <c-document-node
+                      key={item.id}
+                      node={item.node}
+                      class={item.blockHostClass}
+                      data-block-id={item.id}
+                      section-id={sectionId}
+                      selected-node-id={selectedNodeId}
+                      merge-tokens={mergeTokens}
+                      template-id={templateId}
+                      version-id={versionId}
+                      onmouseenter={handleBlockMouseEnter}
+                      onmouseleave={handleBlockMouseLeave}
+                      onchildupdate={handleGridChildUpdate}
+                      onchilddelete={handleGridChildDelete}
+                      onmoveup={handleGridChildMoveUp}
+                      onmovedown={handleGridChildMoveDown}
+                      onnodeselect={handleGridNodeSelect}
+                    ></c-document-node>
+                  </template>
+                </template>
+
+                <template if:false={column.hasChildren}>
+                  <div class="py-3 text-center text-xs text-gray-400 italic">
+                    Empty column
+                  </div>
+                </template>
+              </div>
+
+              <div class="relative mt-2" data-picker-column-id={column.id}>
+                <button
+                  class="w-full flex items-center justify-center gap-1 py-1.5 text-xs text-gray-400 border border-dashed border-gray-300 rounded hover:border-blue-400 hover:text-blue-500 hover:bg-blue-50 transition-colors cursor-pointer bg-transparent"
+                  data-column-id={column.id}
+                  onclick={handleAddBlock}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="11"
+                    height="11"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  Add Block
+                </button>
+
+                <template if:true={column.isPickerOpen}>
+                  <div class={blockPickerDropdownClass}>
+                    <template
+                      for:each={blockPickerOptions}
+                      for:item="pickerOption"
+                    >
+                      <button
+                        key={pickerOption.type}
+                        class="w-full text-left px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 border-0 cursor-pointer bg-transparent block"
+                        data-block-type={pickerOption.type}
+                        data-column-id={column.id}
+                        onclick={handleBlockPickerSelect}
+                      >
+                        {pickerOption.label}
+                      </button>
+                    </template>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+
+          <template if:true={row.hasAutoSlot}>
+            <div
+              class="grid-layout-slot min-h-[92px] rounded-lg bg-blue-50 flex flex-col items-stretch justify-start p-[10px] overflow-visible min-w-0 border-blue-400"
+              style={row.autoSlotStyle}
+              data-requested-width={row.autoSlotWidth}
+              data-insert-after-column-id={row.insertAfterColumnId}
+              ondragover={handleGridDragOver}
+              ondragleave={handleGridDragLeave}
+              ondrop={handleGridAutoDrop}
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span
+                    class="block text-slate-500 text-[12px] font-semibold tracking-wide uppercase"
+                    >DROP SLOT</span
+                  >
+                  <span
+                    class="block mt-0.5 text-slate-400 text-[11px] font-medium"
+                    >{row.autoWidthLabel}</span
+                  >
+                </div>
+              </div>
+
+              <div
+                class="border border-dashed border-slate-300 rounded-lg text-slate-400 text-xs min-h-[56px] flex items-center justify-center text-center p-2 mt-2"
+              >
+                Drag a block here to add a new column
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+    </div>
+  </div>
+</template>

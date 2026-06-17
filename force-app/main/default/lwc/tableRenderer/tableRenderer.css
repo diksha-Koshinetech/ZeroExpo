@@ -1,0 +1,193 @@
+/* ── Suggestion dropdown ── */
+.suggestion-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 9999;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.11);
+  max-height: 200px;
+  overflow-y: auto;
+  margin-top: 4px;
+}
+
+.suggestion-item {
+  display: flex;
+  align-items: center;
+  padding: 7px 12px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #18181a;
+  transition: background 0.12s;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.suggestion-item:last-child {
+  border-bottom: none;
+}
+
+.suggestion-item:hover {
+  background: #eef3ff;
+  color: #1664f5;
+}
+
+.suggestion-icon {
+  margin-right: 8px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.suggestion-label {
+  font-family: "JetBrains Mono", "SF Mono", "Fira Code", "Consolas", monospace;
+  font-weight: 500;
+  font-size: 11px;
+}
+
+/* ── Table wrapper ── */
+.tr-table-wrap {
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07);
+}
+
+/* ── Table itself ── */
+.tr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+/* ── Header row ── */
+.tr-thead-row {
+  background: #f7f6f2;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.1);
+}
+
+.tr-th {
+  background: inherit;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  padding: 0;
+  font-weight: 500;
+  position: relative;
+  min-width: 60px;
+}
+
+.tr-th-inner {
+  padding: 9px 14px;
+  position: relative;
+}
+
+/* Delete col button inside th */
+.tr-th .tr-col-del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 10;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.tr-th:hover .tr-col-del {
+  opacity: 1;
+}
+
+/* ── Header input ── */
+.tr-th input[type="text"] {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-weight: 600;
+  font-size: 13px;
+  color: #18181a;
+  font-family: inherit;
+  padding: 0;
+}
+
+.tr-th input[type="text"]:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* ── Body row ── */
+.tr-body-row {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  transition: background 0.1s;
+}
+
+.tr-body-row:last-child {
+  border-bottom: none;
+}
+
+.tr-body-row:hover {
+  background: #f7f6f2;
+}
+
+/* ── Body cell ── */
+.tr-td {
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  padding: 9px 14px;
+}
+
+.tr-col-selected {
+  outline: 1px solid rgba(37, 99, 235, 0.25);
+  outline-offset: -1px;
+}
+
+/* ── Body cell input ── */
+.tr-td input[type="text"] {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 13px;
+  color: #5f5e5b;
+  font-family: inherit;
+  padding: 0;
+}
+
+.tr-td input[type="text"]:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* ── Row actions cell (color pickers + delete row) ── */
+/* Builder-only control column — never rendered in the PDF. Keep background
+   white so row/header color changes do not bleed into this utility strip. */
+.tr-row-actions {
+  padding: 4px 6px;
+  width: 80px;
+  min-width: 80px;
+  vertical-align: middle;
+  border: none;
+  background: white;
+}
+
+.tr-row-actions-inner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.tr-body-row:hover .tr-row-actions-inner,
+.tr-thead-row:hover .tr-row-actions-inner {
+  opacity: 1;
+}
+
+/* Color picker inputs */
+.tr-color-pick {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+}

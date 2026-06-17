@@ -1,0 +1,264 @@
+<template>
+  <template if:true={isOpen}>
+    <div
+      class="fixed inset-0 z-[2200] flex items-center justify-center p-3 sm:p-4"
+    >
+      <div class="absolute inset-0 bg-black/35"></div>
+
+      <section
+        role="dialog"
+        tabindex="-1"
+        aria-modal="true"
+        aria-labelledby="modal-heading"
+        class="relative w-full max-w-2xl overflow-visible rounded-xl border border-[#d8dde6] bg-white shadow-xl"
+      >
+        <header class="border-b border-[#d8dde6] bg-white px-5 py-3">
+          <h2 id="modal-heading" class="text-base font-semibold text-[#16325c]">
+            Save Template
+          </h2>
+        </header>
+
+        <div
+          class="space-y-3 px-5 py-4 overflow-y-auto"
+          style="max-height: calc(90vh - 9rem)"
+        >
+          <!-- Row 1: Template Name + Template Key -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                class="mb-1 block text-sm font-semibold text-[#16325c]"
+                for="template-name"
+              >
+                <span class="mr-1 text-[#d92d20]">*</span>
+                Template Name
+              </label>
+              <input
+                type="text"
+                id="template-name"
+                class="w-full rounded-md border border-[#c9cfd6] px-3 py-2 text-sm text-[#080707] outline-none transition focus:border-[#1589ee] focus:ring-2 focus:ring-[#1589ee]/15"
+                placeholder="Enter template name"
+                value={templateName}
+                onchange={handleNameChange}
+                disabled={isTemplateMetadataLocked}
+                required
+              />
+            </div>
+            <div>
+              <label
+                class="mb-1 block text-sm font-semibold text-[#16325c]"
+                for="template-key"
+              >
+                <span class="mr-1 text-[#d92d20]">*</span>
+                Template Key
+              </label>
+              <input
+                type="text"
+                id="template-key"
+                class="w-full rounded-md border border-[#c9cfd6] px-3 py-2 text-sm text-[#080707] outline-none transition focus:border-[#1589ee] focus:ring-2 focus:ring-[#1589ee]/15"
+                placeholder="e.g. Contact_Profile"
+                value={templateKey}
+                onchange={handleKeyChange}
+                disabled={isTemplateMetadataLocked}
+                required
+              />
+              <p class="mt-1 text-xs text-[#54698d]">
+                Unique identifier (underscores, no spaces)
+              </p>
+            </div>
+          </div>
+
+          <!-- Row 2: Category + Record Scope -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                class="mb-1 block text-sm font-semibold text-[#16325c]"
+                for="template-category"
+              >
+                <span class="mr-1 text-[#d92d20]">*</span>
+                Category
+              </label>
+              <c-select
+                value={category}
+                options={normalizedCategoryOptions}
+                onchange={handleCategoryChange}
+                disabled={isTemplateMetadataLocked}
+                custom-class="w-full rounded-md border border-[#c9cfd6] px-3 py-2 text-sm text-[#080707] outline-none transition focus:border-[#1589ee] focus:ring-2 focus:ring-[#1589ee]/15"
+              ></c-select>
+            </div>
+            <div>
+              <label
+                class="mb-1 block text-sm font-semibold text-[#16325c]"
+                for="template-record-scope"
+              >
+                Record Scope
+              </label>
+              <c-select
+                value={recordScope}
+                options={recordScopeOptions}
+                onchange={handleRecordScopeChange}
+                disabled={isTemplateMetadataLocked}
+                custom-class="w-full rounded-md border border-[#c9cfd6] px-3 py-2 text-sm text-[#080707] outline-none transition focus:border-[#1589ee] focus:ring-2 focus:ring-[#1589ee]/15"
+              ></c-select>
+              <p class="mt-1 text-xs text-[#54698d]">
+                Single: one record. Multiple: from a query.
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <label
+              class="mb-1 block text-sm font-semibold text-[#16325c]"
+              for="primary-object"
+            >
+              <span class="mr-1 text-[#d92d20]">*</span>
+              Primary Object
+            </label>
+            <div class="relative">
+              <input
+                type="text"
+                id="primary-object"
+                class="w-full rounded-md border border-[#c9cfd6] bg-white px-3 py-2 text-sm text-[#080707] outline-none transition focus:border-[#1589ee] focus:ring-2 focus:ring-[#1589ee]/15"
+                placeholder="Select primary object"
+                value={primaryObjectInputValue}
+                oninput={handlePrimaryObjectInput}
+                onfocus={handlePrimaryObjectFocus}
+                onblur={handlePrimaryObjectBlur}
+                disabled={isTemplateMetadataLocked}
+                autocomplete="off"
+              />
+
+              <template if:true={showPrimaryObjectSuggestions}>
+                <div
+                  class="absolute left-0 right-0 top-full z-[2300] mt-1 max-h-56 overflow-auto rounded-md border border-[#c9cfd6] bg-white shadow-lg"
+                >
+                  <template if:true={hasPrimaryObjectSuggestions}>
+                    <template
+                      for:each={filteredPrimaryObjectOptions}
+                      for:item="opt"
+                    >
+                      <button
+                        key={opt.value}
+                        type="button"
+                        class="block w-full border-b border-[#eef1f6] px-3 py-2 text-left text-sm text-[#16325c] transition hover:bg-[#f4f6f9] last:border-b-0"
+                        data-value={opt.value}
+                        data-label={opt.label}
+                        onmousedown={handlePrimaryObjectSuggestionSelect}
+                      >
+                        <span
+                          style="
+                            display: flex;
+                            align-items: center;
+                            justify-content: space-between;
+                            gap: 12px;
+                          "
+                        >
+                          <span class="font-medium" style="color: #16325c"
+                            >{opt.label}</span
+                          >
+                          <span
+                            class="text-xs"
+                            style="color: #54698d; white-space: nowrap"
+                            >{opt.value}</span
+                          >
+                        </span>
+                      </button>
+                    </template>
+                  </template>
+                  <template if:false={hasPrimaryObjectSuggestions}>
+                    <div class="px-3 py-2 text-sm text-[#54698d]">
+                      No objects found
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <div>
+            <label
+              class="mb-1 block text-sm font-semibold text-[#16325c]"
+              for="description"
+            >
+              Description
+            </label>
+            <textarea
+              id="description"
+              class="w-full rounded-md border border-[#c9cfd6] px-3 py-2 text-sm text-[#080707] outline-none transition focus:border-[#1589ee] focus:ring-2 focus:ring-[#1589ee]/15"
+              placeholder="Enter template description (optional)"
+              onchange={handleDescriptionChange}
+              rows="2"
+            >
+{description}</textarea
+            >
+          </div>
+
+          <template if:true={isExistingTemplate}>
+            <div>
+              <p class="mb-2 text-sm font-semibold text-[#16325c]">
+                Version Options
+              </p>
+              <div
+                class="space-y-2 rounded-md border border-[#d8dde6] bg-[#f8f9fb] p-3"
+              >
+                <label class="flex items-center gap-2 text-sm text-[#16325c]">
+                  <input
+                    type="radio"
+                    name="versionOption"
+                    value="update"
+                    checked={isUpdateVersion}
+                    onchange={handleVersionOptionChange}
+                    disabled={isUpdateOptionDisabled}
+                    class="h-4 w-4 accent-[#1589ee]"
+                  />
+                  <span>Update Current Version</span>
+                  <template if:true={isUpdateOptionDisabled}>
+                    <span class="text-xs text-[#706e6b]"
+                      >{updateOptionDisabledReason}</span
+                    >
+                  </template>
+                </label>
+                <label class="flex items-center gap-2 text-sm text-[#16325c]">
+                  <input
+                    type="radio"
+                    name="versionOption"
+                    value="clone"
+                    checked={isCloneVersion}
+                    onchange={handleVersionOptionChange}
+                    class="h-4 w-4 accent-[#1589ee]"
+                  />
+                  <span>Clone As a New Version</span>
+                </label>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <footer
+          class="flex items-center justify-end gap-2 border-t border-[#d8dde6] bg-white px-5 py-3"
+        >
+          <c-button variant="secondary" size="sm" onclick={handleCancel}>
+            Cancel
+          </c-button>
+          <c-button
+            variant="default"
+            size="sm"
+            onclick={handleSave}
+            disabled={isInvalid}
+          >
+            Save Template
+          </c-button>
+          <template if:true={isExistingTemplate}>
+            <c-button
+              variant="success"
+              size="sm"
+              onclick={handleSaveAndActivate}
+              disabled={isInvalid}
+            >
+              Save and Activate
+            </c-button>
+          </template>
+        </footer>
+      </section>
+    </div>
+  </template>
+</template>

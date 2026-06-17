@@ -1,0 +1,68 @@
+<template>
+  <div class="primitive-renderer-root">
+    <template if:true={isLink}>
+      <div class="primitive-card">
+        <input
+          type="text"
+          class="primitive-input primitive-text-input"
+          placeholder="Link text"
+          style={computedStyle}
+          value={node.value}
+          oninput={handleInput}
+          onchange={handleValueChange}
+          onkeydown={handleKeyDown}
+          onkeyup={handleInlineLinkCursorChange}
+          onclick={handleInlineLinkCursorChange}
+          ondragover={handleMergeTokenDragOver}
+          ondragleave={handleMergeTokenDragLeave}
+          ondrop={handleMergeTokenDrop}
+          onblur={handleBlur}
+        />
+        <input
+          type="url"
+          class="primitive-input primitive-href-input"
+          placeholder="https://example.com"
+          value={node.href}
+          oninput={handleLinkHrefChange}
+          onchange={handleLinkHrefChange}
+          onblur={handleBlur}
+        />
+      </div>
+    </template>
+
+    <template if:true={isLineBreak}>
+      <div class="primitive-static-block">
+        <div class="primitive-static-box">&lt;br /&gt;</div>
+      </div>
+    </template>
+
+    <template if:true={isPageBreak}>
+      <div class="primitive-static-block">
+        <div class="primitive-static-box">&lt;page-break /&gt;</div>
+      </div>
+    </template>
+
+    <template if:true={showSuggestions}>
+      <div class="suggestion-dropdown">
+        <template for:each={suggestions} for:item="suggestion" for:index="idx">
+          <div
+            key={suggestion.value}
+            class="suggestion-item"
+            data-value={suggestion.value}
+            data-type={suggestion.type}
+            data-index={idx}
+            onmousedown={handleSuggestionClick}
+          >
+            <template if:true={suggestion.type}>
+              <span class="suggestion-icon">
+                <template if:false={suggestion.isField}>🗂️</template>
+                <template if:true={suggestion.isField}>📄</template>
+              </span>
+            </template>
+            <span class="suggestion-label">{suggestion.label}</span>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+</template>

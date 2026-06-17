@@ -1,0 +1,108 @@
+<template>
+  <section class="border border-[#d8dde6] rounded-lg bg-white overflow-hidden">
+    <header class="px-4 py-3 border-b border-gray-200 bg-slate-50">
+      <h2 class="m-0 text-[15px] font-bold text-gray-800">
+        ZeroExport Documents
+      </h2>
+    </header>
+
+    <div class="px-4 py-[14px] pb-4 flex flex-col gap-3">
+      <div>
+        <p class="m-0 text-gray-500 text-xs leading-[1.35]">
+          Record: {recordId}
+        </p>
+        <p class="m-0 text-gray-500 text-xs leading-[1.35]">
+          Object: {objectApiName}
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-[6px]">
+        <label for="templateSelect" class="text-xs font-semibold text-gray-700"
+          >Template</label
+        >
+        <select
+          id="templateSelect"
+          class="border border-slate-300 rounded-md px-[10px] py-2 text-[13px] text-gray-900 bg-white disabled:bg-gray-100 disabled:text-gray-400"
+          onchange={handleTemplateChange}
+          disabled={isTemplateSelectDisabled}
+        >
+          <option value="" selected={isPlaceholderSelected}>
+            {templatePlaceholder}
+          </option>
+          <template for:each={templateOptions} for:item="opt">
+            <option key={opt.value} value={opt.value} selected={opt.selected}>
+              {opt.label}
+            </option>
+          </template>
+        </select>
+      </div>
+
+      <div class="flex justify-start gap-2 flex-wrap">
+        <c-button
+          variant="default"
+          size="sm"
+          type="button"
+          onclick={handlePreview}
+          disabled={isPreviewDisabled}
+        >
+          {previewButtonLabel}
+        </c-button>
+        <c-button
+          variant="default"
+          size="sm"
+          type="button"
+          onclick={handleDownload}
+          disabled={isPreviewDisabled}
+        >
+          {downloadButtonLabel}
+        </c-button>
+        <c-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          onclick={handleSaveAndGenerate}
+          disabled={isSaveDisabled}
+        >
+          {saveButtonLabel}
+        </c-button>
+        <c-button
+          variant="primary"
+          size="sm"
+          type="button"
+          onclick={handleOverride}
+          disabled={isOverrideDisabled}
+        >
+          {overrideButtonLabel}
+        </c-button>
+      </div>
+
+      <template if:true={hasPdfAttachments}>
+        <div class="border-t border-gray-200 pt-2 flex flex-col gap-2">
+          <h3 class="m-0 text-[13px] font-bold text-gray-700">
+            Downloadable PDFs
+          </h3>
+          <ul class="m-0 pl-4 flex flex-col gap-1">
+            <template for:each={pdfAttachments} for:item="attachment">
+              <li
+                key={attachment.contentDocumentId}
+                class="text-xs text-blue-700"
+              >
+                <a
+                  href={attachment.downloadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {attachment.fileName}
+                </a>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </template>
+
+      <template if:true={noTemplatesFound}>
+        <p class="m-0 text-xs text-red-700">{noTemplatesMessage}</p>
+      </template>
+    </div>
+  </section>
+</template>

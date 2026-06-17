@@ -1,0 +1,7 @@
+<aura:documentation>
+  <aura:description>
+    DocIntent Document Builder - Full Screen Application This is a standalone
+    Lightning Application that provides full-screen access to the DocIntent
+    Document Builder component. Access this app at: /c/docIntentBuilderApp.app
+  </aura:description>
+</aura:documentation>

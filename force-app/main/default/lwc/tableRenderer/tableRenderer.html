@@ -1,0 +1,226 @@
+<template>
+  <div style="position: relative">
+    <!-- Toolbar: Add Row / Add Col buttons (absolutely positioned to avoid pushing table down) -->
+    <div
+      class="flex items-center justify-end gap-[6px]"
+      style="position: absolute; top: -30px; right: 0; z-index: 20"
+    >
+      <c-button
+        variant="default"
+        size="sm"
+        onclick={handleAddRow}
+        title="Add Row"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        Row
+      </c-button>
+      <c-button
+        variant="default"
+        size="sm"
+        onclick={handleAddColumn}
+        title="Add Column"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        Col
+      </c-button>
+    </div>
+
+    <!-- Table wrapper -->
+    <div class="tr-table-wrap">
+      <table class="tr-table" style={tableComputedStyle}>
+        <!-- Header row -->
+        <template if:true={tableHeaderRow}>
+          <thead>
+            <tr class="tr-thead-row" style={tableHeaderRow.computedRowStyle}>
+              <template for:each={tableHeaderRow.children} for:item="cell">
+                <th
+                  key={cell.id}
+                  class={cell.thClass}
+                  style={cell.computedThStyle}
+                  data-col-index={cell.colIndex}
+                  data-cell-id={cell.id}
+                  onclick={handleColumnSelect}
+                >
+                  <!-- Delete column button -->
+                  <div class="tr-col-del">
+                    <c-button
+                      variant="destructive"
+                      size="xs"
+                      data-col-index={cell.colIndex}
+                      onclick={handleDeleteColumn}
+                      title="Delete Column"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="10"
+                        height="10"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                      </svg>
+                    </c-button>
+                  </div>
+                  <div class="tr-th-inner">
+                    <input
+                      type="text"
+                      style={cell.computedCellStyle}
+                      value={cell.value}
+                      data-id={cell.id}
+                      oninput={handleInput}
+                      onkeydown={handleKeyDown}
+                      ondragover={handleMergeTokenDragOver}
+                      ondragleave={handleMergeTokenDragLeave}
+                      ondrop={handleMergeTokenDrop}
+                      onblur={handleCellBlur}
+                    />
+                  </div>
+                </th>
+              </template>
+
+              <!-- Header row has no inline actions — use the properties panel -->
+              <td class="tr-row-actions"></td>
+            </tr>
+          </thead>
+        </template>
+
+        <!-- Body rows -->
+        <tbody>
+          <template for:each={tableBodyRows} for:item="row">
+            <tr key={row.id} class="tr-body-row" style={row.computedRowStyle}>
+              <template for:each={row.children} for:item="cell">
+                <td
+                  key={cell.id}
+                  class={cell.tdClass}
+                  style={cell.computedContainerStyle}
+                  data-col-index={cell.colIndex}
+                  data-cell-id={cell.id}
+                  onclick={handleBodyCellSelect}
+                >
+                  <input
+                    type="text"
+                    style={cell.computedCellStyle}
+                    value={cell.value}
+                    data-id={cell.id}
+                    oninput={handleInput}
+                    onkeydown={handleKeyDown}
+                    ondragover={handleMergeTokenDragOver}
+                    ondragleave={handleMergeTokenDragLeave}
+                    ondrop={handleMergeTokenDrop}
+                    onblur={handleCellBlur}
+                  />
+                </td>
+              </template>
+
+              <!-- Body row actions (color pickers + delete row) -->
+              <td class="tr-row-actions">
+                <div class="tr-row-actions-inner">
+                  <input
+                    type="color"
+                    class="tr-color-pick"
+                    data-row-id={row.id}
+                    data-style-key="color"
+                    onchange={handleRowStyleChange}
+                    title="Text Color"
+                  />
+                  <input
+                    type="color"
+                    class="tr-color-pick"
+                    data-row-id={row.id}
+                    data-style-key="background-color"
+                    onchange={handleRowStyleChange}
+                    title="Background Color"
+                  />
+                  <c-button
+                    variant="destructive"
+                    size="sm"
+                    data-row-id={row.id}
+                    onclick={handleDeleteRow}
+                    title="Delete Row"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6l-1 14H6L5 6"></path>
+                      <path d="M10 11v6"></path>
+                      <path d="M14 11v6"></path>
+                      <path d="M9 6V4h6v2"></path>
+                    </svg>
+                  </c-button>
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Merge field suggestion dropdown -->
+    <template if:true={showSuggestions}>
+      <div class="suggestion-dropdown" style="left: 0; right: 0">
+        <template for:each={suggestions} for:item="suggestion" for:index="idx">
+          <div
+            key={suggestion.value}
+            class="suggestion-item"
+            data-value={suggestion.value}
+            data-type={suggestion.type}
+            data-index={idx}
+            onmousedown={handleSuggestionClick}
+          >
+            <template if:true={suggestion.type}>
+              <span class="suggestion-icon">
+                <template if:false={suggestion.isField}>🗂️</template>
+                <template if:true={suggestion.isField}>📄</template>
+              </span>
+            </template>
+            <span class="suggestion-label">{suggestion.label}</span>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+</template>

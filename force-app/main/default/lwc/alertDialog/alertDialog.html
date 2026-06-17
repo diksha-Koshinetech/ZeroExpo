@@ -1,0 +1,40 @@
+<template>
+  <template if:true={visible}>
+    <div
+      class="fixed inset-0 flex items-center justify-center p-4"
+      style={overlayStyle}
+    >
+      <div class="absolute inset-0 bg-black/50"></div>
+      <section
+        role={role}
+        tabindex="-1"
+        aria-modal="true"
+        aria-labelledby="alert-dialog-title"
+        aria-describedby="alert-dialog-description"
+        class={sectionClass}
+      >
+        <div class="px-6 pt-6 pb-2 flex-shrink-0">
+          <h2
+            id="alert-dialog-title"
+            class="text-lg font-semibold tracking-tight text-gray-900"
+          >
+            {title}
+          </h2>
+        </div>
+
+        <div
+          id="alert-dialog-description"
+          class="flex-1 min-h-0 overflow-y-auto"
+        >
+          <slot></slot>
+        </div>
+
+        <div
+          class="flex items-center justify-end gap-2 border-t border-gray-100 px-6 py-4 flex-shrink-0"
+        >
+          <slot name="footer"></slot>
+        </div>
+      </section>
+    </div>
+  </template>
+</template>

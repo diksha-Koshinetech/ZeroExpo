@@ -1,0 +1,122 @@
+<template>
+  <template if:true={visible}>
+    <div class="fixed inset-0 z-[2200] flex items-center justify-center p-4">
+      <div
+        class="absolute inset-0 bg-black/45"
+        onclick={handleBackdropClick}
+      ></div>
+
+      <section
+        role="dialog"
+        tabindex="-1"
+        aria-modal="true"
+        aria-labelledby="img-upload-title"
+        class="relative w-full max-w-md rounded-xl border border-gray-200 bg-white shadow-xl"
+      >
+        <!-- Header -->
+        <header
+          class="flex items-center justify-between border-b border-gray-200 px-5 py-4"
+        >
+          <h2
+            id="img-upload-title"
+            class="text-base font-semibold text-gray-900"
+          >
+            Upload Image
+          </h2>
+          <c-button
+            icon-name="utility:close"
+            variant="ghost"
+            size="icon-sm"
+            onbuttonclick={handleClose}
+          ></c-button>
+        </header>
+
+        <!-- Body -->
+        <div class="space-y-4 px-5 py-4">
+          <!-- No template warning -->
+          <template if:false={hasTemplateContext}>
+            <div
+              class="flex items-start gap-3 rounded-lg border border-yellow-300 bg-yellow-50 px-4 py-3"
+            >
+              <lightning-icon
+                icon-name="utility:warning"
+                size="x-small"
+                class="mt-0.5 shrink-0"
+              ></lightning-icon>
+              <p class="text-sm text-yellow-800">
+                Please select a template before uploading an image.
+              </p>
+            </div>
+          </template>
+
+          <template if:true={hasTemplateContext}>
+            <!-- File picker -->
+            <div>
+              <label class="mb-1 block text-sm font-semibold text-gray-700">
+                Select File
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                class="block w-full text-sm text-gray-600"
+                onchange={handleFileChange}
+              />
+            </div>
+
+            <!-- Label -->
+            <div>
+              <label class="mb-1 block text-sm font-semibold text-gray-700">
+                Image Label
+              </label>
+              <input
+                type="text"
+                class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                placeholder="e.g. ZeroExport Logo"
+                value={uploadLabel}
+                oninput={handleLabelChange}
+              />
+            </div>
+
+            <!-- Preview -->
+            <template if:true={selectedFileDataUrl}>
+              <div class="overflow-hidden rounded-lg border border-gray-200">
+                <img
+                  src={selectedFileDataUrl}
+                  alt="Preview"
+                  class="max-h-48 w-full object-contain"
+                />
+              </div>
+            </template>
+
+            <!-- Error -->
+            <template if:true={uploadError}>
+              <p class="text-sm text-red-600">{uploadError}</p>
+            </template>
+          </template>
+        </div>
+
+        <!-- Footer -->
+        <footer
+          class="flex items-center justify-end gap-2 border-t border-gray-200 bg-gray-50 px-5 py-3"
+        >
+          <c-button
+            label="Cancel"
+            variant="ghost"
+            size="sm"
+            disabled={isLoading}
+            onbuttonclick={handleClose}
+          ></c-button>
+          <template if:true={hasTemplateContext}>
+            <c-button
+              label={uploadButtonLabel}
+              variant="default"
+              size="sm"
+              disabled={isLoading}
+              onbuttonclick={handleUpload}
+            ></c-button>
+          </template>
+        </footer>
+      </section>
+    </div>
+  </template>
+</template>
