@@ -31,6 +31,11 @@
                 <default>false</default>
                 <label>Unrelated</label>
             </value>
+            <value>
+                <fullName>NestedChild</fullName>
+                <default>false</default>
+                <label>Nested Child</label>
+            </value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>

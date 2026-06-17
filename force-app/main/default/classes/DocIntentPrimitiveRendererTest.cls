@@ -98,14 +98,21 @@ private class DocIntentPrimitiveRendererTest {
 
     DocIntentPrimitiveRenderer.link(state, 'Read', 'https://example.com', null);
 
+    // Base styles are applied via CSS class, not inline — check the anchor tag uses zx-link
     String html = state.buildHtml();
     System.assert(
-      html.contains('text-decoration:underline'),
-      'Link must inherit underline from link.base'
+      html.contains('class="zx-link"'),
+      'Link must use zx-link CSS class from link.base'
+    );
+    // Verify the style block emits the link.base properties for the zx-link class
+    String styleBlock = state.buildStyleBlock();
+    System.assert(
+      styleBlock.contains('text-decoration:underline'),
+      'Link must inherit underline from link.base via style block'
     );
     System.assert(
-      html.contains('color:#2563eb'),
-      'Link must inherit color from link.base'
+      styleBlock.contains('color:#2563eb'),
+      'Link must inherit color from link.base via style block'
     );
   }
 }

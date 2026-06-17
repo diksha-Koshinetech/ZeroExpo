@@ -694,6 +694,317 @@ private class DocIntentDataFetcherTest {
     );
   }
 
+  // ── NestedChild tests ────────────────────────────────────────────────────
+
+  @IsTest
+  static void execute_nestedChild_level1_attachedToPrimaryAndTopLevel() {
+    Account acct = new Account(Name = 'NestedChild L1 Parent');
+    insert acct;
+    Contact c1 = new Contact(LastName = 'NC Alpha', AccountId = acct.Id);
+    Contact c2 = new Contact(LastName = 'NC Beta', AccountId = acct.Id);
+    insert new List<Contact>{ c1, c2 };
+
+    DocIntentQueryPlanner.QueryNode root = new DocIntentQueryPlanner.QueryNode(
+      'Acct',
+      'SELECT Id, Name FROM Account WHERE Id = :recordId LIMIT 1',
+      'Primary',
+      new List<String>()
+    );
+    DocIntentQueryPlanner.NestedChildNode childNode = new DocIntentQueryPlanner.NestedChildNode(
+      'Cons',
+      'Acct',
+      'Contact',
+      'AccountId',
+      new List<String>{ 'LastName' },
+      null,
+      null,
+      null
+    );
+    DocIntentQueryPlanner.QueryPlan plan = new DocIntentQueryPlanner.QueryPlan(
+      root,
+      new List<DocIntentQueryPlanner.QueryNode>(),
+      new List<DocIntentQueryPlanner.NestedChildNode>{ childNode },
+      new Map<String, String>{ 'Acct' => 'Primary', 'Cons' => 'NestedChild' },
+      new Map<String, String>()
+    );
+
+    Test.startTest();
+    Map<String, Object> result = DocIntentDataFetcher.execute(
+      plan,
+      acct.Id,
+      new List<TemplateDataSource__c>()
+    );
+    Test.stopTest();
+
+    // Top-level flat aggregate
+    System.assert(
+      result.containsKey('Cons'),
+      'Cons alias should be at top level.'
+    );
+    List<Object> topLevel = (List<Object>) result.get('Cons');
+    System.assertEquals(
+      2,
+      topLevel.size(),
+      'Two contacts should be in flat aggregate.'
+    );
+
+    // Per-parent attachment on primary record map
+    Map<String, Object> acctData = (Map<String, Object>) result.get('Acct');
+    System.assert(
+      acctData.containsKey('Cons'),
+      'Primary record map should have Cons nested under it.'
+    );
+    List<Object> perParent = (List<Object>) acctData.get('Cons');
+    System.assertEquals(
+      2,
+      perParent.size(),
+      'Primary record should have both contacts nested.'
+    );
+  }
+
+  @IsTest
+  static void execute_nestedChild_level2_attachedToLevel1Records() {
+    Account acct = new Account(Name = 'NC L2 Account');
+    insert acct;
+    Opportunity opp1 = new Opportunity(
+      Name = 'NC Opp 1',
+      AccountId = acct.Id,
+      StageName = 'Prospecting',
+      CloseDate = Date.today().addDays(30)
+    );
+    Opportunity opp2 = new Opportunity(
+      Name = 'NC Opp 2',
+      AccountId = acct.Id,
+      StageName = 'Prospecting',
+      CloseDate = Date.today().addDays(60)
+    );
+    insert new List<Opportunity>{ opp1, opp2 };
+
+    // Contact linked to opp1's account — used as a stand-in for a level-2 child
+    // Actual L2 test: Account → Opps → Tasks (Task.WhatId = Opp.Id)
+    Task t1 = new Task(Subject = 'Call', WhatId = opp1.Id);
+    Task t2 = new Task(Subject = 'Follow Up', WhatId = opp1.Id);
+    Task t3 = new Task(Subject = 'Demo', WhatId = opp2.Id);
+    insert new List<Task>{ t1, t2, t3 };
+
+    DocIntentQueryPlanner.QueryNode root = new DocIntentQueryPlanner.QueryNode(
+      'Acct',
+      'SELECT Id, Name FROM Account WHERE Id = :recordId LIMIT 1',
+      'Primary',
+      new List<String>()
+    );
+    DocIntentQueryPlanner.NestedChildNode oppsNode = new DocIntentQueryPlanner.NestedChildNode(
+      'Opps',
+      'Acct',
+      'Opportunity',
+      'AccountId',
+      new List<String>{ 'Name' },
+      null,
+      null,
+      null
+    );
+    DocIntentQueryPlanner.NestedChildNode tasksNode = new DocIntentQueryPlanner.NestedChildNode(
+      'Tasks',
+      'Opps',
+      'Task',
+      'WhatId',
+      new List<String>{ 'Subject' },
+      null,
+      null,
+      null
+    );
+    DocIntentQueryPlanner.QueryPlan plan = new DocIntentQueryPlanner.QueryPlan(
+      root,
+      new List<DocIntentQueryPlanner.QueryNode>(),
+      new List<DocIntentQueryPlanner.NestedChildNode>{ oppsNode, tasksNode },
+      new Map<String, String>{
+        'Acct' => 'Primary',
+        'Opps' => 'NestedChild',
+        'Tasks' => 'NestedChild'
+      },
+      new Map<String, String>()
+    );
+
+    Test.startTest();
+    Map<String, Object> result = DocIntentDataFetcher.execute(
+      plan,
+      acct.Id,
+      new List<TemplateDataSource__c>()
+    );
+    Test.stopTest();
+
+    // Flat aggregate at top level
+    System.assert(result.containsKey('Opps'), 'Opps should be at top level.');
+    System.assert(result.containsKey('Tasks'), 'Tasks should be at top level.');
+    List<Object> allTasks = (List<Object>) result.get('Tasks');
+    System.assertEquals(
+      3,
+      allTasks.size(),
+      'All 3 tasks should be in flat aggregate.'
+    );
+
+    // Each Opp record should have its own Tasks nested
+    List<Object> oppRows = (List<Object>) result.get('Opps');
+    System.assertEquals(2, oppRows.size(), 'Two opps expected.');
+
+    Map<String, Object> opp1Data = null;
+    Map<String, Object> opp2Data = null;
+    for (Object o : oppRows) {
+      Map<String, Object> row = (Map<String, Object>) o;
+      String nm = (String) row.get('Name');
+      if (nm == 'NC Opp 1') {
+        opp1Data = row;
+      } else if (nm == 'NC Opp 2') {
+        opp2Data = row;
+      }
+    }
+    System.assertNotEquals(null, opp1Data, 'NC Opp 1 should be in result.');
+    System.assertNotEquals(null, opp2Data, 'NC Opp 2 should be in result.');
+
+    System.assert(
+      opp1Data.containsKey('Tasks'),
+      'Opp 1 should have Tasks nested.'
+    );
+    System.assert(
+      opp2Data.containsKey('Tasks'),
+      'Opp 2 should have Tasks nested.'
+    );
+
+    List<Object> opp1Tasks = (List<Object>) opp1Data.get('Tasks');
+    List<Object> opp2Tasks = (List<Object>) opp2Data.get('Tasks');
+    System.assertEquals(2, opp1Tasks.size(), 'Opp 1 should have 2 tasks.');
+    System.assertEquals(1, opp2Tasks.size(), 'Opp 2 should have 1 task.');
+  }
+
+  @IsTest
+  static void execute_nestedChild_noChildren_emptyListAttached() {
+    Account acct = new Account(Name = 'NC Empty Parent');
+    insert acct;
+
+    DocIntentQueryPlanner.QueryNode root = new DocIntentQueryPlanner.QueryNode(
+      'Acct',
+      'SELECT Id, Name FROM Account WHERE Id = :recordId LIMIT 1',
+      'Primary',
+      new List<String>()
+    );
+    DocIntentQueryPlanner.NestedChildNode childNode = new DocIntentQueryPlanner.NestedChildNode(
+      'Cons',
+      'Acct',
+      'Contact',
+      'AccountId',
+      new List<String>{ 'LastName' },
+      null,
+      null,
+      null
+    );
+    DocIntentQueryPlanner.QueryPlan plan = new DocIntentQueryPlanner.QueryPlan(
+      root,
+      new List<DocIntentQueryPlanner.QueryNode>(),
+      new List<DocIntentQueryPlanner.NestedChildNode>{ childNode },
+      new Map<String, String>{ 'Acct' => 'Primary', 'Cons' => 'NestedChild' },
+      new Map<String, String>()
+    );
+
+    Test.startTest();
+    Map<String, Object> result = DocIntentDataFetcher.execute(
+      plan,
+      acct.Id,
+      new List<TemplateDataSource__c>()
+    );
+    Test.stopTest();
+
+    System.assert(
+      result.containsKey('Cons'),
+      'Cons should be present even with no rows.'
+    );
+    List<Object> topLevel = (List<Object>) result.get('Cons');
+    System.assertEquals(
+      0,
+      topLevel.size(),
+      'Empty parent should yield empty child list.'
+    );
+
+    Map<String, Object> acctData = (Map<String, Object>) result.get('Acct');
+    System.assert(
+      acctData.containsKey('Cons'),
+      'Empty child list should still be nested on parent.'
+    );
+    List<Object> nested = (List<Object>) acctData.get('Cons');
+    System.assertEquals(0, nested.size(), 'Nested empty list expected.');
+  }
+
+  @IsTest
+  static void executeList_nestedChild_attachedToEachPrimaryRow() {
+    Account a1 = new Account(Name = 'NC List A1');
+    Account a2 = new Account(Name = 'NC List A2');
+    insert new List<Account>{ a1, a2 };
+    insert new List<Contact>{
+      new Contact(LastName = 'X', AccountId = a1.Id),
+      new Contact(LastName = 'Y', AccountId = a2.Id),
+      new Contact(LastName = 'Z', AccountId = a2.Id)
+    };
+
+    DocIntentQueryPlanner.QueryNode root = new DocIntentQueryPlanner.QueryNode(
+      'Accts',
+      'SELECT Id, Name FROM Account WHERE Name LIKE \'NC List%\' LIMIT 200',
+      'Primary',
+      new List<String>()
+    );
+    DocIntentQueryPlanner.NestedChildNode childNode = new DocIntentQueryPlanner.NestedChildNode(
+      'Cons',
+      'Accts',
+      'Contact',
+      'AccountId',
+      new List<String>{ 'LastName' },
+      null,
+      null,
+      null
+    );
+    DocIntentQueryPlanner.QueryPlan plan = new DocIntentQueryPlanner.QueryPlan(
+      root,
+      new List<DocIntentQueryPlanner.QueryNode>(),
+      new List<DocIntentQueryPlanner.NestedChildNode>{ childNode },
+      new Map<String, String>{ 'Accts' => 'Primary', 'Cons' => 'NestedChild' },
+      new Map<String, String>()
+    );
+
+    Test.startTest();
+    Map<String, Object> result = DocIntentDataFetcher.executeList(
+      plan,
+      new List<TemplateDataSource__c>()
+    );
+    Test.stopTest();
+
+    // Flat aggregate
+    System.assert(
+      result.containsKey('Cons'),
+      'Cons flat aggregate should be present.'
+    );
+    List<Object> allCons = (List<Object>) result.get('Cons');
+    System.assertEquals(
+      3,
+      allCons.size(),
+      '3 contacts total in flat aggregate.'
+    );
+
+    // Per-parent nesting
+    List<Object> acctRows = (List<Object>) result.get('Accts');
+    Integer totalNested = 0;
+    for (Object row : acctRows) {
+      Map<String, Object> acctRow = (Map<String, Object>) row;
+      System.assert(
+        acctRow.containsKey('Cons'),
+        'Each acct row should have Cons nested.'
+      );
+      totalNested += ((List<Object>) acctRow.get('Cons')).size();
+    }
+    System.assertEquals(
+      3,
+      totalNested,
+      'Total nested contacts across all rows should be 3.'
+    );
+  }
+
   @IsTest
   static void executeList_childQuery_attachedPerRootRow() {
     Account acct = new Account(Name = 'ExecList Child Parent');

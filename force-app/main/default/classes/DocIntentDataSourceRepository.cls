@@ -14,6 +14,7 @@ public with sharing class DocIntentDataSourceRepository {
         Alias__c,
         Role__c,
         RelationshipName__c,
+        ParentAlias__c,
         FilterClause__c,
         OrderBy__c,
         LimitClause__c,

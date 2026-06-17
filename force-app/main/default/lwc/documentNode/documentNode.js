@@ -176,10 +176,25 @@ export default class DocumentNode extends LightningElement {
     this.dispatchEvent(new CustomEvent("nodeselect", { detail: event.detail }));
   }
 
+  handleGridSelfSelect() {
+    const el = this.template.querySelector(".doc-node");
+    if (el) {
+      el.classList.add("doc-node--selected");
+    }
+    this.dispatchEvent(new CustomEvent("nodeselect", { detail: this.node }));
+  }
+
   handleChildUpdate(event) {
     event.stopPropagation();
     this.dispatchEvent(
       new CustomEvent("childupdate", { detail: event.detail }),
+    );
+  }
+
+  handleChildDelete(event) {
+    event.stopPropagation();
+    this.dispatchEvent(
+      new CustomEvent("childdelete", { detail: event.detail }),
     );
   }
 

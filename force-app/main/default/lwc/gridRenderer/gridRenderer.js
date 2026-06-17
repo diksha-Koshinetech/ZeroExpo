@@ -275,11 +275,15 @@ export default class GridRenderer extends LightningElement {
         // grid-block-expanded — added when the column is click-expanded; unlocks
         //   the interactive toolbar and restores normal text display.
         // grid-block-inactive — non-active sibling; toolbar suppressed.
+        // grid-block-hovered — JS-tracked hover; keeps toolbar pointer-events: auto
+        //   while cursor travels the 32px gap from block content to the toolbar.
         let blockHostClass = isClickExpanded
           ? "grid-block grid-block-expanded"
           : "grid-block";
         if (isInactive) {
           blockHostClass += " grid-block-inactive";
+        } else if (isClickExpanded && this._hoveredBlockId === child.id) {
+          blockHostClass += " grid-block-hovered";
         }
         return { node: child, id: child.id, blockHostClass };
       });
@@ -662,6 +666,11 @@ export default class GridRenderer extends LightningElement {
     this.resetGridDropSlotState();
   }
 
+  handleGridContainerClick(event) {
+    event.stopPropagation();
+    this.dispatchEvent(new CustomEvent("selectself", { bubbles: false, composed: false }));
+  }
+
   handleGridColumnSelect(event) {
     event.stopPropagation();
     const slotElement = event.currentTarget;
@@ -820,7 +829,7 @@ export default class GridRenderer extends LightningElement {
     this._hoverLeaveTimer = setTimeout(() => {
       this._hoveredBlockId = null;
       this._hoverLeaveTimer = null;
-    }, 150);
+    }, 400);
   }
 
   // Tailwind scanner anchors — do not remove: bottom-full mb-1
@@ -964,6 +973,39 @@ export default class GridRenderer extends LightningElement {
     }));
 
     this.dispatchGridNodeUpdate(updatedColumns);
+  }
+
+  handleGridChildDuplicate(event) {
+    event.stopPropagation();
+    const childId = event.detail?.childId;
+    if (!childId) {
+      return;
+    }
+
+    const updatedColumns = this.gridColumns.map((column) => {
+      const children = column.children || [];
+      const idx = children.findIndex((child) => child.id === childId);
+      if (idx === -1) {
+        return column;
+      }
+      const cloned = JSON.parse(JSON.stringify(children[idx]));
+      cloned.id = this.nextGridNodeId();
+      const updatedChildren = [
+        ...children.slice(0, idx + 1),
+        cloned,
+        ...children.slice(idx + 1),
+      ];
+      return { ...column, children: updatedChildren };
+    });
+
+    this.dispatchGridNodeUpdate(updatedColumns);
+  }
+
+  handleGridChildRequestImageUpload(event) {
+    event.stopPropagation();
+    this.dispatchEvent(
+      new CustomEvent("requestimageupload", { detail: event.detail }),
+    );
   }
 
   handleGridChildMoveUp(event) {
@@ -1154,6 +1196,25 @@ export default class GridRenderer extends LightningElement {
       return;
     }
 
+    // Primary check: walk the composed event path and look for any element
+    // carrying data-column-id matching the expanded column. This is the most
+    // reliable approach because:
+    //   1. It works when the toolbar overflows the slot's bounding rect
+    //      horizontally (narrow columns where toolbar > column width).
+    //   2. It works across LWC shadow boundaries — no cross-shadow contains()
+    //      is needed, and no element identity comparison (which fails under LWS
+    //      proxy wrapping) is required.
+    //   3. dataset.columnId is a plain string comparison, safe across proxies.
+    const composedPath = event.composedPath ? event.composedPath() : [];
+    const isClickInExpandedColumn = composedPath.some(
+      (el) =>
+        el instanceof Element &&
+        el.dataset?.columnId === this._clickExpandedColumnId,
+    );
+    if (isClickInExpandedColumn) {
+      return;
+    }
+
     const expandedSlot = this.template.querySelector(
       `[data-column-id="${this._clickExpandedColumnId}"]`,
     );
@@ -1163,26 +1224,31 @@ export default class GridRenderer extends LightningElement {
       return;
     }
 
+    // Bounding-rect fallback: covers elements inside the slot subtree that do
+    // not carry data-column-id (e.g. the nested content wrapper div).
+    // Extend the rect upward 48px to cover the floating toolbar (top: -32px),
+    // and extend right 80px to cover toolbar buttons that overflow narrow columns.
     const rect = expandedSlot.getBoundingClientRect();
     const x = event.clientX;
     const y = event.clientY;
 
-    const isInsideSlot =
-      x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    const isInsideSlotArea =
+      x >= rect.left - 4 &&
+      x <= rect.right + 80 &&
+      y >= rect.top - 48 &&
+      y <= rect.bottom + 8;
 
-    if (isInsideSlot) {
+    if (isInsideSlotArea) {
       return;
     }
 
-    // The block picker dropdown is absolute-positioned and can extend outside the
-    // slot's bounding rect. If the picker is open, check the full composed path so
-    // a click on a picker option is never mistaken for an outside click.
+    // Block picker dropdown is absolute-positioned and can extend outside the
+    // slot bounding rect. If the picker is open, protect clicks inside it.
     if (this._blockPickerColumnId) {
       const pickerContainer = this.template.querySelector(
         `[data-picker-column-id="${this._blockPickerColumnId}"]`,
       );
       if (pickerContainer instanceof HTMLElement) {
-        const composedPath = event.composedPath ? event.composedPath() : [];
         const isInsidePicker = composedPath.some(
           (el) =>
             el === pickerContainer ||

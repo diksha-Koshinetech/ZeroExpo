@@ -183,7 +183,7 @@ export default class ZeroExportBuilder extends LightningElement {
   _previewAutoRefreshTimer = null;
   _lastDocumentNodesRef = null;
   _autoRefreshEnabled = false;
-  _fieldTypeByObject = {};
+  @track _fieldTypeByObject = {};
   _fieldTypeMap = {};
   // Tracks in-flight getObjectFields calls keyed by apiName so concurrent
   // _loadFieldTypes() invocations reuse the same Promise instead of duplicating Apex calls.
@@ -847,21 +847,27 @@ export default class ZeroExportBuilder extends LightningElement {
       : [];
 
     const normalizedRelatedSources = Array.isArray(dataSource.relatedSources)
-      ? dataSource.relatedSources.map((source) => ({
-          label: source?.label || "",
-          tag: source?.tag || null,
-          relationshipName: source?.relationshipName || "",
-          childObject:
-            source?.childObject ||
-            source?.objectApiName ||
-            source?.relationshipName ||
-            "",
-          role: source?.role || "",
-          fields: Array.isArray(source?.fields) ? [...source.fields] : [],
-          filterClause: source?.filterClause || null,
-          orderByClause: source?.orderByClause || null,
-          limitClause: source?.limitClause || null,
-        }))
+      ? dataSource.relatedSources.map((source) => {
+          const row = {
+            label: source?.label || "",
+            tag: source?.tag || null,
+            relationshipName: source?.relationshipName || "",
+            childObject:
+              source?.childObject ||
+              source?.objectApiName ||
+              source?.relationshipName ||
+              "",
+            role: source?.role || "",
+            fields: Array.isArray(source?.fields) ? [...source.fields] : [],
+            filterClause: source?.filterClause || null,
+            orderByClause: source?.orderByClause || null,
+            limitClause: source?.limitClause || null,
+          };
+          if (source?.parentAlias) {
+            row.parentAlias = source.parentAlias;
+          }
+          return row;
+        })
       : [];
 
     return {
@@ -901,15 +907,35 @@ export default class ZeroExportBuilder extends LightningElement {
 
     // Add related object fields
     if (Array.isArray(ds.relatedSources)) {
+      const NUMERIC_SF_TYPES = new Set(["currency", "double", "integer", "percent"]);
       ds.relatedSources.forEach((source) => {
-        if (source.relationshipName) {
+        // For NestedChild, relationshipName stores the lookup field API name (e.g. "OpportunityId"),
+        // not the alias. Use tag as the token prefix so tokens match the result map key.
+        const tokenPrefix =
+          source.role === "NestedChild"
+            ? source.tag || source.relationshipName || ""
+            : source.relationshipName || "";
+        if (tokenPrefix) {
+          const sourceFields = Array.isArray(source.fields) ? source.fields : [];
+          const apiName = source.childObject || tokenPrefix;
+          const byField = this._fieldTypeByObject[apiName] || {};
+          const numericFields = sourceFields.filter((f) =>
+            NUMERIC_SF_TYPES.has(String(byField[f] || "").toLowerCase()),
+          );
+          const aggFields = [
+            "count",
+            ...numericFields.flatMap((f) => [
+              `sum(${f})`,
+              `avg(${f})`,
+              `min(${f})`,
+              `max(${f})`,
+            ]),
+          ];
           tokens.push({
-            objectName: source.relationshipName,
-            // childObject is the real API name (e.g. "Contact"); relationshipName is the
-            // alias used in merge tokens (e.g. "Contacts"). Metadata must be fetched by
-            // the real API name, but map keys must stay as the alias.
-            apiName: source.childObject || source.relationshipName,
-            fields: Array.isArray(source.fields) ? source.fields : [],
+            objectName: tokenPrefix,
+            // childObject is the real API name; tokenPrefix is the alias used in merge tokens.
+            apiName,
+            fields: [...sourceFields, ...aggFields],
             fieldTypes: source.fieldTypeMap || {},
           });
         }
@@ -2302,7 +2328,7 @@ export default class ZeroExportBuilder extends LightningElement {
               (tableNode.columns || [])[colIdx]?.cellConfig || {};
             const c = { ...colCellConfig, ...(cell.config || {}) };
             const hAlign =
-              c.hAlignMode === "manual"
+              c.hAlign !== "auto"
                 ? c.hAlign
                 : AUTO_ALIGN[c.formatType] || "left";
             const patch = {};
@@ -2590,16 +2616,18 @@ export default class ZeroExportBuilder extends LightningElement {
       sectionId,
       colIndex,
       cellConfig: { ...defaultConfig.cellConfig, ...(config.cellConfig || {}) },
+      width: config.width || "",
     };
   }
 
   handleColumnUpdateConfig(event) {
-    const { tableNodeId, sectionId, colIndex, cellConfig } = event.detail;
+    const { tableNodeId, sectionId, colIndex, cellConfig, width } = event.detail;
     this.documentNodes = tableHandler.updateColumnConfig(this.documentNodes, {
       nodeId: tableNodeId,
       sectionId,
       colIndex,
       cellConfig,
+      width,
     });
     const sn = this.selectedNode;
     if (
@@ -2607,18 +2635,17 @@ export default class ZeroExportBuilder extends LightningElement {
       sn.tableNodeId === tableNodeId &&
       sn.colIndex === colIndex
     ) {
-      this.selectedNode = { ...sn, cellConfig };
+      this.selectedNode = { ...sn, cellConfig, width };
     }
     this._pruneUnusedConditions();
     this.saveToStorage();
   }
 
   handleBodyCellSelect(event) {
-    const { nodeId, sectionId, cellId, cellConfig } = event.detail;
+    const { nodeId, sectionId, cellId, cellConfig, colIndex } = event.detail;
     const DEFAULT_CELL = {
       formatType: "text",
-      hAlignMode: "auto",
-      hAlign: "left",
+      hAlign: "auto",
       vAlign: "middle",
       fontWeight: "normal",
       truncation: false,
@@ -2628,6 +2655,20 @@ export default class ZeroExportBuilder extends LightningElement {
     Promise.resolve().then(() => {
       this._columnJustSelected = false;
     });
+    // Width is a column-level property — read it from node.columns so that
+    // clicking any cell in a column shows the same width as clicking the header.
+    let colWidth = "";
+    for (const section of this.documentNodes) {
+      if (section.id === sectionId) {
+        const tableNode = (section.children || []).find(
+          (n) => n.id === nodeId && n.type === "table",
+        );
+        if (tableNode && Number.isInteger(colIndex)) {
+          colWidth = tableNode.columns?.[colIndex]?.width || "";
+        }
+        break;
+      }
+    }
     // cellConfig already has the auto-detected formatType from tableRenderer
     const mergedConfig = { ...DEFAULT_CELL, ...(cellConfig || {}) };
     this.selectedNode = {
@@ -2636,7 +2677,9 @@ export default class ZeroExportBuilder extends LightningElement {
       tableNodeId: nodeId,
       sectionId,
       cellId,
+      colIndex,
       cellConfig: mergedConfig,
+      width: colWidth,
     };
     // Do NOT auto-persist the detected format here — it would overwrite
     // user-set formats when the fieldTypeMap is still loading. The format
@@ -2645,16 +2688,27 @@ export default class ZeroExportBuilder extends LightningElement {
   }
 
   handleCellUpdateConfig(event) {
-    const { tableNodeId, sectionId, cellId, cellConfig } = event.detail;
+    const { tableNodeId, sectionId, cellId, cellConfig, width, colIndex } = event.detail;
     this.documentNodes = tableHandler.updateCellConfig(this.documentNodes, {
       nodeId: tableNodeId,
       sectionId,
       cellId,
       config: cellConfig,
     });
+    // Width is column-level — persist it on the column so header and all body
+    // cells in the same column stay in sync.
+    if (width !== undefined && Number.isInteger(colIndex)) {
+      this.documentNodes = tableHandler.updateColumnConfig(this.documentNodes, {
+        nodeId: tableNodeId,
+        sectionId,
+        colIndex,
+        cellConfig,
+        width,
+      });
+    }
     const sn = this.selectedNode;
     if (sn?.type === "tableCell" && sn.cellId === cellId) {
-      this.selectedNode = { ...sn, cellConfig };
+      this.selectedNode = { ...sn, cellConfig, width };
     }
     this.saveToStorage();
   }
@@ -2664,10 +2718,34 @@ export default class ZeroExportBuilder extends LightningElement {
     const nodes = JSON.parse(JSON.stringify(this.documentNodes));
     for (const section of nodes) {
       if (section.id !== sectionId) continue;
-      section.children = section.children.filter((c) => c.id !== childId);
+      // Remove from direct section children
+      const directIdx = section.children.findIndex((c) => c.id === childId);
+      if (directIdx !== -1) {
+        section.children.splice(directIdx, 1);
+        break;
+      }
+      // Remove from grid column children (one level deep)
+      for (const child of section.children) {
+        if (child.type !== "grid" || !Array.isArray(child.children)) continue;
+        let found = false;
+        for (const col of child.children) {
+          if (!Array.isArray(col.children)) continue;
+          const colIdx = col.children.findIndex((n) => n.id === childId);
+          if (colIdx !== -1) {
+            col.children.splice(colIdx, 1);
+            found = true;
+            break;
+          }
+        }
+        if (found) break;
+      }
       break;
     }
+    if (this.selectedNode?.id === childId) {
+      this.selectedNode = null;
+    }
     this.documentNodes = nodes;
+    this._pruneUnusedConditions();
     this.saveToStorage();
   }
 
@@ -2797,6 +2875,18 @@ export default class ZeroExportBuilder extends LightningElement {
   }
 
   // Data Source Management
+  handleDataSourceTemplateClear() {
+    this.handleClearTemplate();
+  }
+
+  handleDataSourceTemplateSave() {
+    this.handleSaveCurrentTemplate();
+  }
+
+  handleDataSourceTemplateActivate() {
+    this.handleActivateVersion();
+  }
+
   handleDataSourceChange(event) {
     const dataSource = this.normalizeDataSource(event.detail?.dataSource);
 

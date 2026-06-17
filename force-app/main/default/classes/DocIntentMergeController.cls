@@ -1,11 +1,30 @@
-/**
- * Controller for merge field operations in DocIntent Builder
- * Provides record lookup and merge token replacement functionality
- */
 public with sharing class DocIntentMergeController {
-  /**
-   * Search for Accounts by name
-   */
+  private static final Pattern AGG_TOKEN_PATTERN = Pattern.compile(
+    '(?i)\\{\\{\\s*([^.}]+)\\.(count|sum|min|max|avg)(?:\\(([^)]+)\\))?\\s*\\}\\}'
+  );
+  private static final Pattern LIST_ROOT_TOKEN_PATTERN = Pattern.compile(
+    '\\{\\{\\s*([^.}]+)\\.([^}]+)\\}\\}'
+  );
+  private static final Pattern MERGE_TOKEN_PATTERN = Pattern.compile(
+    '\\{\\{([^}]+)\\}\\}'
+  );
+
+  // Preferred field names tried in order when an object has no standard name field.
+  // Checked dynamically against the actual schema — no object names hardcoded.
+  // Covers common display fields across both standard and custom objects.
+  private static final List<String> PREFERRED_DISPLAY_FIELD_NAMES = new List<String>{
+    'name',
+    'fullname',
+    'subject',
+    'title',
+    'username',
+    'casenumber',
+    'contractnumber',
+    'ordernumber',
+    'solutionnumber',
+    'serialnumber'
+  };
+
   @AuraEnabled(cacheable=true)
   public static List<LookupResult> searchAccounts(String searchTerm) {
     String searchPattern = '%' + searchTerm + '%';
@@ -32,9 +51,6 @@ public with sharing class DocIntentMergeController {
     return results;
   }
 
-  /**
-   * Search for Contacts by name
-   */
   @AuraEnabled(cacheable=true)
   public static List<LookupResult> searchContacts(String searchTerm) {
     String searchPattern = '%' + searchTerm + '%';
@@ -62,9 +78,6 @@ public with sharing class DocIntentMergeController {
     return results;
   }
 
-  /**
-   * Search records for any object type
-   */
   @AuraEnabled(cacheable=true)
   public static List<LookupResult> searchRecords(
     String objectApiName,
@@ -117,10 +130,11 @@ public with sharing class DocIntentMergeController {
       throw new AuraHandledException('Unsupported object: ' + objectApiName);
     }
 
-    // Detect the name field (may be null for objects like Contract where the
-    // name field is an auto-number that isn't useful for free-text search).
-    String nameFieldApi;
     Map<String, Schema.SObjectField> fieldMap = describe.fields.getMap();
+
+    // Pass 1: find the standard name field (isNameField).
+    // May be an auto-number on some objects — still usable for LIKE search.
+    String nameFieldApi;
     for (String fieldApi : fieldMap.keySet()) {
       Schema.DescribeFieldResult fd = fieldMap.get(fieldApi).getDescribe();
       if (fd != null && fd.isNameField()) {
@@ -129,28 +143,61 @@ public with sharing class DocIntentMergeController {
       }
     }
 
+    // Pass 2: if no standard name field, resolve a display field dynamically —
+    // no object names hardcoded. Works for any custom object.
+    // Step A: try preferred names in order (fast map lookups).
+    // Step B: fall back to the first accessible, filterable String field on the object.
+    String displayFieldApi = nameFieldApi;
+    if (String.isBlank(displayFieldApi)) {
+      for (String preferred : PREFERRED_DISPLAY_FIELD_NAMES) {
+        if (!fieldMap.containsKey(preferred))
+          continue;
+        Schema.DescribeFieldResult fd = fieldMap.get(preferred).getDescribe();
+        if (fd != null && fd.isAccessible() && fd.isFilterable()) {
+          displayFieldApi = preferred;
+          break;
+        }
+      }
+    }
+    if (String.isBlank(displayFieldApi)) {
+      for (String fieldApi : fieldMap.keySet()) {
+        if (fieldApi == 'id')
+          continue;
+        Schema.DescribeFieldResult fd = fieldMap.get(fieldApi).getDescribe();
+        if (
+          fd != null &&
+          fd.isAccessible() &&
+          fd.isFilterable() &&
+          fd.getType() == Schema.DisplayType.STRING
+        ) {
+          displayFieldApi = fieldApi;
+          break;
+        }
+      }
+    }
+
     // Detect whether the search term looks like a Salesforce record ID
     // (15 or 18 alphanumeric characters). If so, attempt a direct Id lookup
-    // regardless of whether a name field exists.
+    // regardless of whether a display field was resolved.
     Boolean isIdLike =
       (searchTerm.length() == 15 || searchTerm.length() == 18) &&
       searchTerm.isAlphanumeric();
 
     Set<String> seenIds = new Set<String>();
 
-    // --- Name-field search (skipped when object has no usable name field) ---
-    if (String.isNotBlank(nameFieldApi)) {
+    // --- Display-field search (skipped when no usable field was resolved) ---
+    if (String.isNotBlank(displayFieldApi)) {
       try {
         String searchPattern = '%' + searchTerm + '%';
         String query =
           'SELECT Id, ' +
-          nameFieldApi +
+          displayFieldApi +
           ' FROM ' +
           objectApiName +
           ' WHERE ' +
-          nameFieldApi +
+          displayFieldApi +
           ' LIKE :searchPattern ORDER BY ' +
-          nameFieldApi +
+          displayFieldApi +
           ' LIMIT 10';
 
         Map<String, Object> binds = new Map<String, Object>{
@@ -168,7 +215,7 @@ public with sharing class DocIntentMergeController {
             results.add(
               new LookupResult(
                 recId,
-                (String) record.get(nameFieldApi),
+                (String) record.get(displayFieldApi),
                 objectApiName,
                 recId
               )
@@ -184,13 +231,16 @@ public with sharing class DocIntentMergeController {
     }
 
     // --- Record ID fallback ---
-    // Run when: the search term looks like a Salesforce ID, OR no name field
-    // exists (so name search was skipped and we must try something).
-    if (isIdLike || String.isBlank(nameFieldApi)) {
+    // Run when: the search term looks like a Salesforce ID, OR no display field
+    // was resolved (so name search was skipped and we must try something).
+    if (isIdLike || String.isBlank(displayFieldApi)) {
       try {
+        String selectFields = String.isNotBlank(displayFieldApi)
+          ? 'Id, ' + displayFieldApi
+          : 'Id';
         String query =
-          'SELECT Id, ' +
-          (String.isNotBlank(nameFieldApi) ? nameFieldApi : 'Id') +
+          'SELECT ' +
+          selectFields +
           ' FROM ' +
           objectApiName +
           ' WHERE Id = :searchTerm LIMIT 1';
@@ -207,8 +257,8 @@ public with sharing class DocIntentMergeController {
         for (SObject record : records) {
           String recId = (String) record.get('Id');
           if (seenIds.add(recId)) {
-            String displayLabel = String.isNotBlank(nameFieldApi)
-              ? (String) record.get(nameFieldApi)
+            String displayLabel = String.isNotBlank(displayFieldApi)
+              ? (String) record.get(displayFieldApi)
               : recId;
             results.add(
               new LookupResult(recId, displayLabel, objectApiName, recId)
@@ -223,11 +273,11 @@ public with sharing class DocIntentMergeController {
       }
     }
 
-    if (results.isEmpty() && String.isBlank(nameFieldApi) && !isIdLike) {
+    if (results.isEmpty() && String.isBlank(displayFieldApi) && !isIdLike) {
       throw new AuraHandledException(
         'Object does not support name-based search: ' +
-        objectApiName +
-        '. Try pasting the Record ID directly.'
+          objectApiName +
+          '. Try pasting the Record ID directly.'
       );
     }
 
@@ -299,9 +349,6 @@ public with sharing class DocIntentMergeController {
     }
   }
 
-  /**
-   * Merge template JSON with record data
-   */
   @AuraEnabled
   public static String mergeTemplate(String templateJson, String recordData) {
     Map<String, Object> template = (Map<String, Object>) JSON.deserializeUntyped(
@@ -311,27 +358,38 @@ public with sharing class DocIntentMergeController {
       recordData
     );
 
+    // One-pass scan of the raw JSON to find all aggregate tokens before traversal
+    List<AggToken> aggTokens = extractAggregateTokens(templateJson);
+
     // Build global conditions lookup from the conditions[] array at the template root
     Map<String, Map<String, Object>> globalConditions = buildGlobalConditions(
       template
     );
 
+    // Pre-compute global aggregates and inject into data before merge traversal
+    if (!aggTokens.isEmpty()) {
+      injectAggregates(aggTokens, data);
+    }
+
     if (template.containsKey('nodes')) {
       List<Object> nodes = (List<Object>) template.get('nodes');
-      template.put('nodes', mergeNodesIterative(nodes, data, globalConditions));
+      template.put(
+        'nodes',
+        mergeNodesIterative(nodes, data, globalConditions, aggTokens)
+      );
     }
     if (template.containsKey('header')) {
       List<Object> headerNodes = (List<Object>) template.get('header');
       template.put(
         'header',
-        mergeNodesIterative(headerNodes, data, globalConditions)
+        mergeNodesIterative(headerNodes, data, globalConditions, aggTokens)
       );
     }
     if (template.containsKey('footer')) {
       List<Object> footerNodes = (List<Object>) template.get('footer');
       template.put(
         'footer',
-        mergeNodesIterative(footerNodes, data, globalConditions)
+        mergeNodesIterative(footerNodes, data, globalConditions, aggTokens)
       );
     }
 
@@ -370,45 +428,6 @@ public with sharing class DocIntentMergeController {
   }
 
   /**
-   * Recursively merge nodes
-   */
-  private static List<Object> mergeNodes(
-    List<Object> nodes,
-    Map<String, Object> data
-  ) {
-    List<Object> mergedNodes = new List<Object>();
-
-    for (Object nodeObj : nodes) {
-      Map<String, Object> node = (Map<String, Object>) nodeObj;
-      Map<String, Object> mergedNode = new Map<String, Object>(node);
-
-      // Merge value field if it exists
-      if (node.containsKey('value')) {
-        String value = (String) node.get('value');
-        mergedNode.put('value', replaceTokens(value, data));
-      }
-
-      // Merge label field if it exists
-      if (node.containsKey('label')) {
-        String label = (String) node.get('label');
-        mergedNode.put('label', replaceTokens(label, data));
-      }
-
-      // Recursively merge children
-      if (node.containsKey('children')) {
-        List<Object> children = (List<Object>) node.get('children');
-        if (children != null && !children.isEmpty()) {
-          mergedNode.put('children', mergeNodes(children, data));
-        }
-      }
-
-      mergedNodes.add(mergedNode);
-    }
-
-    return mergedNodes;
-  }
-
-  /**
    * Iterative, non-recursive merge implementation.
    * - Walks the node tree using an explicit stack
    * - Detects tokens that reference a list in the data payload and expands
@@ -418,7 +437,8 @@ public with sharing class DocIntentMergeController {
   private static List<Object> mergeNodesIterative(
     List<Object> nodes,
     Map<String, Object> data,
-    Map<String, Map<String, Object>> globalConditions
+    Map<String, Map<String, Object>> globalConditions,
+    List<AggToken> aggTokens
   ) {
     // Uses class-level MergeWork
 
@@ -436,6 +456,110 @@ public with sharing class DocIntentMergeController {
 
       Map<String, Object> mergedNode = new Map<String, Object>(node);
       mergeNodeTextFields(mergedNode, node, w.ctx);
+
+      // Table-group expansion: when a table's rows span a parent-child hierarchy
+      // (e.g. Opportunities rows + OpportunityLineItem rows), expand the body rows
+      // as a group per outer list item so line items stay scoped to their parent.
+      String nodeType = node.containsKey('type')
+        ? (String) node.get('type')
+        : '';
+      if (nodeType == 'table' && node.containsKey('children')) {
+        String outerRoot = findTableOuterListRoot(node, w.ctx);
+        if (outerRoot != null) {
+          List<Object> outerList = resolveListFromData(w.ctx, outerRoot);
+          if (outerList != null && !outerList.isEmpty()) {
+            // Partition rows: static header prefix (before first list-token row) + body
+            List<Object> allRows = (List<Object>) node.get('children');
+            Integer bodyStart = allRows.size(); // default: no body (all header)
+            for (Integer ri = 0; ri < allRows.size(); ri++) {
+              if (!(allRows[ri] instanceof Map<String, Object>))
+                continue;
+              Set<String> rowRoots = new Set<String>();
+              collectListRootsDeep(
+                (Map<String, Object>) allRows[ri],
+                w.ctx,
+                rowRoots
+              );
+              if (!rowRoots.isEmpty()) {
+                bodyStart = ri;
+                break;
+              }
+            }
+            List<Object> headerRows = new List<Object>();
+            for (Integer ri2 = 0; ri2 < bodyStart; ri2++)
+              headerRows.add(allRows[ri2]);
+            List<Object> bodyRows = new List<Object>();
+            for (Integer ri2 = bodyStart; ri2 < allRows.size(); ri2++)
+              bodyRows.add(allRows[ri2]);
+
+            List<Object> expandedChildren = new List<Object>(
+              mergeNodesIterative(
+                headerRows,
+                w.ctx,
+                globalConditions,
+                aggTokens
+              )
+            );
+            for (Object outerItem : outerList) {
+              if (!(outerItem instanceof Map<String, Object>))
+                continue;
+              Map<String, Object> outerItemMap = (Map<String, Object>) outerItem;
+              Map<String, Object> itemCtx = new Map<String, Object>(w.ctx);
+              itemCtx.put(outerRoot, outerItemMap);
+              // Promote nested child lists from this item to top level so inner
+              // rows (e.g. {{OpportunityLineItem.Name}}) expand against only
+              // this parent's children, not the global flat aggregate.
+              for (String nestedKey : outerItemMap.keySet()) {
+                Object nestedVal = outerItemMap.get(nestedKey);
+                if (nestedVal instanceof List<Object>)
+                  itemCtx.put(nestedKey, nestedVal);
+              }
+              // Per-item scoped aggregates: clear inherited global __agg__ so that
+              // injectAggregates recomputes against this item's promoted child lists
+              // (not the global pre-pass values shared via the shallow ctx copy).
+              itemCtx.remove('__agg__');
+              if (!aggTokens.isEmpty())
+                injectAggregates(aggTokens, itemCtx);
+              expandedChildren.addAll(
+                mergeNodesIterative(
+                  bodyRows,
+                  itemCtx,
+                  globalConditions,
+                  aggTokens
+                )
+              );
+            }
+
+            Map<String, Object> mergedTable = new Map<String, Object>(node);
+            mergeNodeTextFields(mergedTable, node, w.ctx);
+            mergedTable.put('children', expandedChildren);
+            w.output.add(mergedTable);
+            continue;
+          }
+        }
+      }
+
+      // List expansion: iterate items array using the same semantics as table row expansion.
+      // Each template item is checked for a list-root token; if found, it is expanded once
+      // per record in that collection. Child items are processed recursively, enabling
+      // arbitrary-depth nested relationship rendering (Lots → Transactions → ...).
+      if (nodeType == 'list' && node.containsKey('items')) {
+        if (
+          !DocIntentConditionalVisibility.shouldRender(
+            node,
+            w.ctx,
+            globalConditions
+          )
+        )
+          continue;
+        List<Object> templateItems = (List<Object>) node.get('items');
+        mergedNode.put(
+          'items',
+          expandListItems(templateItems, w.ctx, globalConditions, aggTokens)
+        );
+        w.output.add(mergedNode);
+        continue;
+      }
 
       // If the node (or its subtree) references a list root, expand per item
       String listRoot = findListRootInNode(node, w.ctx);
@@ -581,6 +705,109 @@ public with sharing class DocIntentMergeController {
     }
   }
 
+  // Expands list items using the same iteration semantics as table row expansion.
+  // Items that reference a data list are expanded once per record (dynamic).
+  // Items with only scalar tokens are resolved in place (static).
+  // Recurses into children for arbitrary-depth nested relationship rendering.
+  private static List<Object> expandListItems(
+    List<Object> templateItems,
+    Map<String, Object> ctx,
+    Map<String, Map<String, Object>> globalConditions,
+    List<AggToken> aggTokens
+  ) {
+    List<Object> result = new List<Object>();
+    for (Object itemObj : templateItems) {
+      if (!(itemObj instanceof Map<String, Object>)) {
+        result.add(itemObj);
+        continue;
+      }
+      Map<String, Object> item = (Map<String, Object>) itemObj;
+      String itemText = item.containsKey('text')
+        ? (String) item.get('text')
+        : (item.containsKey('value') ? (String) item.get('value') : null);
+
+      String listRoot = String.isBlank(itemText)
+        ? null
+        : findListRootInText(itemText, ctx);
+      List<Object> dataList = listRoot != null
+        ? resolveListFromData(ctx, listRoot)
+        : null;
+
+      if (dataList != null && !dataList.isEmpty()) {
+        // Dynamic: expand once per record — mirrors table row expansion
+        for (Object record : dataList) {
+          if (!(record instanceof Map<String, Object>))
+            continue;
+          Map<String, Object> recordMap = (Map<String, Object>) record;
+          Map<String, Object> itemCtx = new Map<String, Object>(ctx);
+          itemCtx.put(listRoot, recordMap);
+          // Promote this record's own nested child lists so recursive calls can
+          // find them — same promotion the table group expansion performs.
+          for (String nestedKey : recordMap.keySet()) {
+            Object nestedVal = recordMap.get(nestedKey);
+            if (nestedVal instanceof List<Object>)
+              itemCtx.put(nestedKey, nestedVal);
+          }
+          itemCtx.remove('__agg__');
+          if (!aggTokens.isEmpty())
+            injectAggregates(aggTokens, itemCtx);
+
+          Map<String, Object> expandedItem = new Map<String, Object>(item);
+          if (item.containsKey('text')) {
+            expandedItem.put(
+              'text',
+              replaceTokens((String) item.get('text'), itemCtx)
+            );
+          }
+          if (item.containsKey('value')) {
+            expandedItem.put(
+              'value',
+              replaceTokens((String) item.get('value'), itemCtx)
+            );
+          }
+          if (item.containsKey('children')) {
+            List<Object> childItems = (List<Object>) item.get('children');
+            if (childItems != null && !childItems.isEmpty()) {
+              expandedItem.put(
+                'children',
+                expandListItems(
+                  childItems,
+                  itemCtx,
+                  globalConditions,
+                  aggTokens
+                )
+              );
+            }
+          }
+          result.add(expandedItem);
+        }
+      } else {
+        // Static: scalar tokens only — resolve in current context
+        Map<String, Object> mergedItem = new Map<String, Object>(item);
+        if (item.containsKey('text')) {
+          mergedItem.put('text', replaceTokens((String) item.get('text'), ctx));
+        }
+        if (item.containsKey('value')) {
+          mergedItem.put(
+            'value',
+            replaceTokens((String) item.get('value'), ctx)
+          );
+        }
+        if (item.containsKey('children')) {
+          List<Object> childItems = (List<Object>) item.get('children');
+          if (childItems != null && !childItems.isEmpty()) {
+            mergedItem.put(
+              'children',
+              expandListItems(childItems, ctx, globalConditions, aggTokens)
+            );
+          }
+        }
+        result.add(mergedItem);
+      }
+    }
+    return result;
+  }
+
   /**
    * Find a root token name used in the node subtree that maps to a List in the provided data.
    * Returns the first matching root name or null.
@@ -597,13 +824,13 @@ public with sharing class DocIntentMergeController {
 
     // 1. Check the node's own value/label
     if (node.containsKey('value') && node.get('value') instanceof String) {
-      String tok = extractListRootFromText((String) node.get('value'));
-      if (tok != null && dataHasListForKey(data, tok))
+      String tok = findListRootInText((String) node.get('value'), data);
+      if (tok != null)
         return tok;
     }
     if (node.containsKey('label') && node.get('label') instanceof String) {
-      String tok = extractListRootFromText((String) node.get('label'));
-      if (tok != null && dataHasListForKey(data, tok))
+      String tok = findListRootInText((String) node.get('label'), data);
+      if (tok != null)
         return tok;
     }
 
@@ -617,32 +844,21 @@ public with sharing class DocIntentMergeController {
         if (
           child.containsKey('value') && child.get('value') instanceof String
         ) {
-          String tok = extractListRootFromText((String) child.get('value'));
-          if (tok != null && dataHasListForKey(data, tok))
+          String tok = findListRootInText((String) child.get('value'), data);
+          if (tok != null)
             return tok;
         }
         if (
           child.containsKey('label') && child.get('label') instanceof String
         ) {
-          String tok = extractListRootFromText((String) child.get('label'));
-          if (tok != null && dataHasListForKey(data, tok))
+          String tok = findListRootInText((String) child.get('label'), data);
+          if (tok != null)
             return tok;
         }
       }
     }
 
     return null;
-  }
-
-  /**
-   * Check whether the provided data map contains a list under the given key.
-   * This will check top-level keys and one level of nested maps (e.g., primary object wrapper).
-   */
-  private static Boolean dataHasListForKey(
-    Map<String, Object> data,
-    String key
-  ) {
-    return resolveListFromData(data, key) != null;
   }
 
   /**
@@ -713,33 +929,258 @@ public with sharing class DocIntentMergeController {
   }
 
   /**
-   * Extract the root alias name from the first merge token in text.
-   * Stops at the first dot so that aliases containing spaces (e.g. "Opportunity Product")
-   * are returned in full: {{Opportunity Product.Name}} -> "Opportunity Product".
+   * Scan all merge tokens in text and return the first alias that resolves to a List
+   * in the given data context.  This handles paragraphs that mix scalar tokens
+   * (e.g. {{Account.Name}}) with list tokens (e.g. {{Opportunities.Amount}}) in the
+   * same value — the first non-list root no longer short-circuits list expansion.
    */
-  private static String extractListRootFromText(String text) {
+  private static String findListRootInText(
+    String text,
+    Map<String, Object> data
+  ) {
     if (String.isBlank(text) || !text.contains('{{'))
       return null;
-    // Match everything between {{ and the first dot (the alias, which may contain spaces).
-    Pattern tokenPattern = Pattern.compile('\\{\\{\\s*([^.}]+)\\.');
-    Matcher m = tokenPattern.matcher(text);
-    if (m.find()) {
-      return m.group(1).trim();
+    Matcher m = LIST_ROOT_TOKEN_PATTERN.matcher(text);
+    while (m.find()) {
+      String candidate = m.group(1).trim();
+      String field = m.group(2).trim();
+      if (isAggregateField(field))
+        continue;
+      if (resolveListFromData(data, candidate) != null)
+        return candidate;
     }
     return null;
   }
 
   /**
-   * Replace merge tokens like {{Account.Name}} with actual values
+   * Recursively collect every list-root alias referenced anywhere in the node subtree.
+   * Used by findTableOuterListRoot to detect multi-level tables.
    */
+  private static void collectListRootsDeep(
+    Map<String, Object> node,
+    Map<String, Object> data,
+    Set<String> roots
+  ) {
+    for (String field : new List<String>{ 'value', 'label' }) {
+      if (node.containsKey(field) && node.get(field) instanceof String) {
+        String text = (String) node.get(field);
+        if (text.contains('{{')) {
+          Matcher m = LIST_ROOT_TOKEN_PATTERN.matcher(text);
+          while (m.find()) {
+            String candidate = m.group(1).trim();
+            String aggField = m.group(2).trim();
+            if (isAggregateField(aggField))
+              continue;
+            if (resolveListFromData(data, candidate) != null)
+              roots.add(candidate);
+          }
+        }
+      }
+    }
+    if (node.containsKey('children')) {
+      for (Object c : (List<Object>) node.get('children')) {
+        if (c instanceof Map<String, Object>)
+          collectListRootsDeep((Map<String, Object>) c, data, roots);
+      }
+    }
+  }
+
+  /**
+   * For a table whose rows collectively span a parent-child list hierarchy,
+   * return the outermost (parent) list alias so the table can be group-expanded
+   * per parent item instead of expanding each row independently.
+   *
+   * Returns null when the table references only one list root (single-level tables
+   * continue to use the existing row-level expansion path unchanged).
+   */
+  private static String findTableOuterListRoot(
+    Map<String, Object> tableNode,
+    Map<String, Object> data
+  ) {
+    Set<String> allRoots = new Set<String>();
+    collectListRootsDeep(tableNode, data, allRoots);
+
+    if (allRoots.size() < 2)
+      return null;
+
+    // The outer root is a direct top-level List whose items contain another root as a nested List.
+    for (String candidate : allRoots) {
+      Object val = data.get(candidate);
+      if (!(val instanceof List<Object>))
+        continue;
+      List<Object> items = (List<Object>) val;
+      if (items.isEmpty())
+        continue;
+      Object first = items[0];
+      if (!(first instanceof Map<String, Object>))
+        continue;
+      Map<String, Object> firstMap = (Map<String, Object>) first;
+      for (String otherRoot : allRoots) {
+        if (otherRoot == candidate)
+          continue;
+        if (
+          firstMap.containsKey(otherRoot) &&
+          firstMap.get(otherRoot) instanceof List<Object>
+        )
+          return candidate;
+      }
+    }
+
+    return null;
+  }
+
+  // Aggregate helpers
+
+  private static List<AggToken> extractAggregateTokens(String templateJson) {
+    List<AggToken> result = new List<AggToken>();
+    if (String.isBlank(templateJson))
+      return result;
+    Set<String> seen = new Set<String>();
+    Matcher m = AGG_TOKEN_PATTERN.matcher(templateJson);
+    while (m.find()) {
+      String alias = m.group(1).trim();
+      String fn = m.group(2).toLowerCase();
+      String field = m.group(3); // null for "count"
+      String dedupeKey =
+        alias +
+        '.' +
+        fn +
+        (field != null ? '(' + field + ')' : '');
+      if (seen.contains(dedupeKey))
+        continue;
+      seen.add(dedupeKey);
+      result.add(new AggToken(alias, fn, field));
+    }
+    return result;
+  }
+
+  // Computes each token's aggregate and stores the result in data["__agg__"][alias][key].
+  // Calling this multiple times with the same data map is safe: already-computed keys are skipped.
+  private static void injectAggregates(
+    List<AggToken> tokens,
+    Map<String, Object> data
+  ) {
+    if (tokens == null || tokens.isEmpty())
+      return;
+    Map<String, Object> aggMap = data.containsKey('__agg__')
+      ? (Map<String, Object>) data.get('__agg__')
+      : new Map<String, Object>();
+    for (AggToken tok : tokens) {
+      List<Object> itemList = resolveListFromData(data, tok.alias);
+      if (itemList == null)
+        continue;
+      if (!aggMap.containsKey(tok.alias))
+        aggMap.put(tok.alias, new Map<String, Object>());
+      Map<String, Object> aliasAgg = (Map<String, Object>) aggMap.get(
+        tok.alias
+      );
+      if (!aliasAgg.containsKey(tok.aggKey))
+        aliasAgg.put(tok.aggKey, computeAgg(tok, itemList));
+    }
+    data.put('__agg__', aggMap);
+  }
+
+  private static Object computeAgg(AggToken tok, List<Object> items) {
+    if (tok.fn == 'count')
+      return items.size();
+    // Cross-level field: "OpportunityLineItem.TotalPrice" — flatten nested list
+    Boolean crossLevel = tok.field != null && tok.field.contains('.');
+    Decimal sum = 0;
+    Decimal minVal = null;
+    Decimal maxVal = null;
+    Integer valCount = 0;
+    for (Object item : items) {
+      if (!(item instanceof Map<String, Object>))
+        continue;
+      Map<String, Object> itemMap = (Map<String, Object>) item;
+      if (crossLevel) {
+        Integer dotIdx = tok.field.indexOf('.');
+        String childAlias = tok.field.substring(0, dotIdx);
+        String childField = tok.field.substring(dotIdx + 1);
+        Object childObj = itemMap.get(childAlias);
+        if (!(childObj instanceof List<Object>))
+          continue;
+        for (Object child : (List<Object>) childObj) {
+          if (!(child instanceof Map<String, Object>))
+            continue;
+          Decimal d = toDecimal(((Map<String, Object>) child).get(childField));
+          if (d == null)
+            continue;
+          sum += d;
+          valCount++;
+          if (minVal == null || d < minVal)
+            minVal = d;
+          if (maxVal == null || d > maxVal)
+            maxVal = d;
+        }
+      } else {
+        Decimal d = toDecimal(itemMap.get(tok.field));
+        if (d == null)
+          continue;
+        sum += d;
+        valCount++;
+        if (minVal == null || d < minVal)
+          minVal = d;
+        if (maxVal == null || d > maxVal)
+          maxVal = d;
+      }
+    }
+    if (tok.fn == 'sum')
+      return sum;
+    if (tok.fn == 'min')
+      return minVal;
+    if (tok.fn == 'max')
+      return maxVal;
+    if (tok.fn == 'avg')
+      return valCount > 0 ? (sum / valCount) : (Decimal) 0;
+    return null;
+  }
+
+  private static Decimal toDecimal(Object val) {
+    if (val == null)
+      return null;
+    try {
+      return Decimal.valueOf(String.valueOf(val));
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
+  private static String formatAggregateValue(Object val) {
+    if (val == null)
+      return '';
+    if (val instanceof Integer)
+      return String.valueOf((Integer) val);
+    if (val instanceof Decimal) {
+      Decimal d = (Decimal) val;
+      Long longVal = d.longValue();
+      return d == Decimal.valueOf(longVal)
+        ? String.valueOf(longVal)
+        : String.valueOf(d.setScale(2, RoundingMode.HALF_UP));
+    }
+    return String.valueOf(val);
+  }
+
+  // Returns true when a token field part is an aggregate function name.
+  // Prevents aggregate tokens from being treated as list expansion triggers.
+  private static Boolean isAggregateField(String field) {
+    if (String.isBlank(field))
+      return false;
+    String lower = field.toLowerCase();
+    return lower == 'count' ||
+      lower.startsWith('sum(') ||
+      lower.startsWith('min(') ||
+      lower.startsWith('max(') ||
+      lower.startsWith('avg(');
+  }
+
   private static String replaceTokens(String text, Map<String, Object> data) {
     if (String.isBlank(text) || !text.contains('{{')) {
       return text;
     }
 
     String result = text;
-    Pattern tokenPattern = Pattern.compile('\\{\\{([^}]+)\\}\\}');
-    Matcher matcher = tokenPattern.matcher(text);
+    Matcher matcher = MERGE_TOKEN_PATTERN.matcher(text);
 
     while (matcher.find()) {
       String token = matcher.group(1).trim();
@@ -750,10 +1191,24 @@ public with sharing class DocIntentMergeController {
     return result;
   }
 
-  /**
-   * Resolve a token path like "Account.Name" or "Contact.Email"
-   */
   private static String resolveToken(String token, Map<String, Object> data) {
+    // Aggregate tokens (count / sum / min / max / avg) can't navigate into a List,
+    // so they're resolved from the pre-computed data["__agg__"][alias][aggKey] map.
+    if (data.containsKey('__agg__') && token.contains('.')) {
+      Integer dotIdx = token.indexOf('.');
+      String aliasCandidate = token.substring(0, dotIdx).trim();
+      String fnCandidate = token.substring(dotIdx + 1).trim();
+      Map<String, Object> agg = (Map<String, Object>) data.get('__agg__');
+      if (agg.containsKey(aliasCandidate)) {
+        Map<String, Object> aliasAgg = (Map<String, Object>) agg.get(
+          aliasCandidate
+        );
+        if (aliasAgg.containsKey(fnCandidate)) {
+          return formatAggregateValue(aliasAgg.get(fnCandidate));
+        }
+      }
+    }
+
     List<String> parts = token.split('\\.');
     Object current = data;
     Map<String, Object> parentMap = null;
@@ -853,6 +1308,19 @@ public with sharing class DocIntentMergeController {
       this.node = n;
       this.ctx = c;
       this.output = o;
+    }
+  }
+
+  private class AggToken {
+    String alias;
+    String fn;
+    String field; // null for "count"; dotted for cross-level e.g. "OpportunityLineItem.TotalPrice"
+    String aggKey; // storage key in __agg__ map: "count", "sum(Amount)", etc.
+    AggToken(String a, String f, String fd) {
+      alias = a;
+      fn = f.toLowerCase();
+      field = fd;
+      aggKey = fn + (fd != null ? '(' + fd + ')' : '');
     }
   }
 }

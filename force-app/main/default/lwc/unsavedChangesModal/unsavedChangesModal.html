@@ -9,12 +9,23 @@
       <p>You have unsaved changes in this template.</p>
       <template if:true={showSave}>
         <p class="text-justify leading-relaxed">
-          <span>Choose </span><strong class="font-medium text-gray-700">Save &amp; Activate</strong><span> to save your changes and activate, </span><strong class="font-medium text-gray-700">Discard &amp; Activate</strong><span> to activate without saving, or </span><strong class="font-medium text-gray-700">Cancel</strong><span> to go back.</span>
+          <span>Choose </span
+          ><strong class="font-medium text-gray-700">Save &amp; Activate</strong
+          ><span> to save your changes and activate, </span
+          ><strong class="font-medium text-gray-700"
+            >Discard &amp; Activate</strong
+          ><span> to activate without saving, or </span
+          ><strong class="font-medium text-gray-700">Cancel</strong
+          ><span> to go back.</span>
         </p>
       </template>
       <template if:false={showSave}>
         <p class="text-justify leading-relaxed">
-          <span>Choose </span><strong class="font-medium text-gray-700">Cancel</strong><span> to stay here and save first, or </span><strong class="font-medium text-gray-700">Discard Changes</strong><span> to clear the selection.</span>
+          <span>Choose </span
+          ><strong class="font-medium text-gray-700">Cancel</strong
+          ><span> to stay here and save first, or </span
+          ><strong class="font-medium text-gray-700">Discard Changes</strong
+          ><span> to clear the selection.</span>
         </p>
       </template>
     </div>

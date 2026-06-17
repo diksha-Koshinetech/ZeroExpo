@@ -558,12 +558,13 @@ export default class PropertiesEditor extends LightningElement {
   }
 
   // Table header config getters (apply to all header cells)
-  get tableHeaderShowHeader() { return this._node?.headerConfig?.showHeader !== false; }
-  get tableHeaderHAlign()     { return this._node?.headerConfig?.hAlign     || "center"; }
-  get tableHeaderVAlign()     { return this._node?.headerConfig?.vAlign     || "middle"; }
-  get tableHeaderFontWeight() { return this._node?.headerConfig?.fontWeight || "bold"; }
-  get tableHeaderBgColor()    { return this._node?.headerConfig?.bgColor    ?? ""; }
-  get tableHeaderTextColor()  { return this._node?.headerConfig?.textColor  ?? ""; }
+  get tableHeaderShowHeader()   { return this._node?.headerConfig?.showHeader   !== false; }
+  get tableHeaderRepeatHeader() { return this._node?.headerConfig?.repeatHeader !== false; }
+  get tableHeaderHAlign()       { return this._node?.headerConfig?.hAlign       || "center"; }
+  get tableHeaderVAlign()       { return this._node?.headerConfig?.vAlign       || "middle"; }
+  get tableHeaderFontWeight()   { return this._node?.headerConfig?.fontWeight   || "bold"; }
+  get tableHeaderBgColor()      { return this._node?.headerConfig?.bgColor      ?? ""; }
+  get tableHeaderTextColor()    { return this._node?.headerConfig?.textColor    ?? ""; }
   // color input requires a valid #RRGGBB value — fall back to sensible defaults when not set
   get tableHeaderBgColorDisplay()   { return this.tableHeaderBgColor   || "#ffffff"; }
   get tableHeaderTextColorDisplay() { return this.tableHeaderTextColor || "#000000"; }
@@ -710,8 +711,23 @@ export default class PropertiesEditor extends LightningElement {
   }
 
   handleTableHeaderShowHeaderToggle() {
-    const current = { showHeader: true, hAlign: "center", vAlign: "middle", fontWeight: "bold", bgColor: "", textColor: "", ...(this._node?.headerConfig || {}) };
+    const current = { showHeader: true, repeatHeader: true, hAlign: "center", vAlign: "middle", fontWeight: "bold", bgColor: "", textColor: "", ...(this._node?.headerConfig || {}) };
     const next = { ...current, showHeader: !current.showHeader };
+    const updatedNode = {
+      id: this._node.id,
+      type: this._node.type,
+      headerConfig: next,
+      style: this._node.style ? { ...this._node.style } : {},
+      children: this._node.children ? [...this._node.children] : [],
+      columns: this._node.columns ? [...this._node.columns] : [],
+    };
+    this.applyOptionalNodeProps(updatedNode);
+    this.emitUpdate(updatedNode);
+  }
+
+  handleTableHeaderRepeatHeaderToggle() {
+    const current = { showHeader: true, repeatHeader: true, hAlign: "center", vAlign: "middle", fontWeight: "bold", bgColor: "", textColor: "", ...(this._node?.headerConfig || {}) };
+    const next = { ...current, repeatHeader: !current.repeatHeader };
     const updatedNode = {
       id: this._node.id,
       type: this._node.type,
@@ -727,7 +743,7 @@ export default class PropertiesEditor extends LightningElement {
   handleTableHeaderConfigChange(event) {
     const key   = event.target.dataset.key;
     const value = event.detail?.value ?? event.target.value;
-    const current = { showHeader: true, hAlign: "center", vAlign: "middle", fontWeight: "bold", bgColor: "", textColor: "", ...(this._node?.headerConfig || {}) };
+    const current = { showHeader: true, repeatHeader: true, hAlign: "center", vAlign: "middle", fontWeight: "bold", bgColor: "", textColor: "", ...(this._node?.headerConfig || {}) };
     const next = { ...current, [key]: value };
     const updatedNode = {
       id: this._node.id,
@@ -742,7 +758,7 @@ export default class PropertiesEditor extends LightningElement {
   }
 
   handleClearTableHeaderBgColor() {
-    const current = { showHeader: true, hAlign: "center", vAlign: "middle", fontWeight: "bold", bgColor: "", textColor: "", ...(this._node?.headerConfig || {}) };
+    const current = { showHeader: true, repeatHeader: true, hAlign: "center", vAlign: "middle", fontWeight: "bold", bgColor: "", textColor: "", ...(this._node?.headerConfig || {}) };
     const next = { ...current, bgColor: "" };
     const updatedNode = {
       id: this._node.id,
@@ -757,7 +773,7 @@ export default class PropertiesEditor extends LightningElement {
   }
 
   handleClearTableHeaderTextColor() {
-    const current = { showHeader: true, hAlign: "center", vAlign: "middle", fontWeight: "bold", bgColor: "", textColor: "", ...(this._node?.headerConfig || {}) };
+    const current = { showHeader: true, repeatHeader: true, hAlign: "center", vAlign: "middle", fontWeight: "bold", bgColor: "", textColor: "", ...(this._node?.headerConfig || {}) };
     const next = { ...current, textColor: "" };
     const updatedNode = {
       id: this._node.id,

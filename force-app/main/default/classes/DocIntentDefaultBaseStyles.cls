@@ -74,19 +74,14 @@ public class DocIntentDefaultBaseStyles implements DocIntentBaseStyles {
     m.put(
       'table.base',
       new DocIntentStyle()
-        .set('border-collapse', 'collapse')
+        .set('border-collapse', 'separate')
+        .set('border-spacing', '0')
         .set('width', '100%')
-        .set('border', '1px solid #d1d5db')
     );
 
     m.put('row.base', new DocIntentStyle().set('page-break-inside', 'avoid'));
 
-    m.put(
-      'cell.base',
-      new DocIntentStyle()
-        .set('border', '1px solid #d1d5db')
-        .set('padding', '8px')
-    );
+    m.put('cell.base', new DocIntentStyle().set('padding', '8px'));
 
     m.put(
       'link.base',

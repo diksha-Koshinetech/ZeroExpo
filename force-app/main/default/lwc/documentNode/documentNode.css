@@ -69,10 +69,36 @@
   pointer-events: auto !important;
 }
 
+/* The toolbar sits at top: -32px, outside .doc-node's hit area. Moving from block
+    content toward the toolbar causes .doc-node:hover to go false, which re-applies
+   pointer-events: none before the user can click. This pseudo-element bridges that
+   gap: it extends .doc-node's hover zone 32px upward so .doc-node:hover stays true
+   while the cursor travels through the toolbar area. The toolbar (z-index: 50,
+   pointer-events: none) sits on top visually; pointer events fall through to ::before,
+   which keeps :hover active and thus pointer-events: auto on the toolbar. */
+:host(.grid-block-expanded) .doc-node::before {
+  content: "";
+  position: absolute;
+  top: -32px;
+  left: 0;
+  right: 0;
+  height: 32px;
+}
+
 /* Suppress toolbar on non-active siblings inside a grid column. */
 :host(.grid-block-inactive) .doc-node-toolbar {
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+/* JS-tracked hover: keep toolbar accessible while cursor travels from block
+   content to the toolbar (top: -32px, outside .doc-node hit area). The
+   400ms mouseleave debounce keeps grid-block-hovered active long enough for
+   the cursor to cross the gap and click a button. Placed last so it wins
+   over the grid-block none rule at equal specificity (0,2,0). */
+:host(.grid-block-hovered) .doc-node-toolbar {
+  opacity: 1 !important;
+  pointer-events: auto !important;
 }
 
 /* Ghost icon buttons */

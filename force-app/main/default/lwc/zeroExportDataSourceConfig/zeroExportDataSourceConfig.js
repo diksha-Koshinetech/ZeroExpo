@@ -10,6 +10,8 @@ import getParentRelationships from "@salesforce/apex/DocIntentMetadataService.ge
 export default class ZeroExportDataSourceConfig extends LightningElement {
   @api recordScope = "Single";
   @api isReadOnly = false;
+  @api showActivateButton = false;
+  @api isActivating = false;
 
   @track objectOptions = [];
   @track dataSources = [];
@@ -39,6 +41,12 @@ export default class ZeroExportDataSourceConfig extends LightningElement {
   @track newDsSearch = "";
   @track newDsObjects = []; // objects filtered by role
   @track newDsLoading = false;
+
+  // "Add Child" panel state (inline, one open at a time)
+  @track addChildForDsId = null;
+  @track addChildRelationships = [];
+  @track addChildLoading = false;
+  @track addChildSearch = "";
 
   // Flag to skip re-initialization when we just emitted a local change.
   _skipNextInit = false;
@@ -163,6 +171,9 @@ export default class ZeroExportDataSourceConfig extends LightningElement {
     ) {
       return "ParentLookup";
     }
+    if (value === "nestedchild" || value === "nested child") {
+      return "NestedChild";
+    }
     return relationshipName ? "ChildQuery" : "Unrelated";
   }
 
@@ -180,6 +191,9 @@ export default class ZeroExportDataSourceConfig extends LightningElement {
     }
     if (normalized === "ParentLookup") {
       return "Parent Lookup";
+    }
+    if (normalized === "NestedChild") {
+      return "Nested Child";
     }
     return "Unrelated";
   }
@@ -450,6 +464,7 @@ export default class ZeroExportDataSourceConfig extends LightningElement {
         label: related.label || related.relationshipName || "Related Source",
         objectApiName:
           explicitChildObject || resolvedChildObject || relationshipName,
+        // For NestedChild, relationshipName stores the lookup field API name.
         relationshipName,
         role: normalizedRole,
         selectedKeys: [...(related.fields || [])],
@@ -457,6 +472,9 @@ export default class ZeroExportDataSourceConfig extends LightningElement {
         filterClause: related.filterClause || "",
         orderByClause: related.orderByClause || "",
         limitClause: related.limitClause || null,
+        // NestedChild-specific fields
+        parentAlias: normalizedRole === "NestedChild" ? (related.parentAlias || "") : "",
+        lookupField: normalizedRole === "NestedChild" ? relationshipName : "",
       });
     });
 
@@ -1023,6 +1041,18 @@ export default class ZeroExportDataSourceConfig extends LightningElement {
     this.activeAvailablePaths = [];
   }
 
+  handleFooterClear() {
+    this.dispatchEvent(new CustomEvent("templateclear"));
+  }
+
+  handleFooterSave() {
+    this.dispatchEvent(new CustomEvent("templatesave"));
+  }
+
+  handleFooterActivate() {
+    this.dispatchEvent(new CustomEvent("templateactivate"));
+  }
+
   @api
   getCurrentDataSourceConfig() {
     let nextDataSources = this.dataSources;
@@ -1079,18 +1109,28 @@ export default class ZeroExportDataSourceConfig extends LightningElement {
       primaryFields,
       primaryFieldTypeMap,
       relatedSources: related
-        .map((ds) => ({
-          label: ds.label || "",
-          relationshipName: ds.relationshipName || "",
-          childObject: ds.objectApiName || "",
-          role: this.toTemplateRoleValue(ds.role, ds.relationshipName),
-          fields: [...(ds.selectedKeys || [])],
-          fieldTypeMap: this.fieldTypeCache.get(ds.objectApiName) || {},
-          tag: ds.tag || null,
-          filterClause: ds.filterClause || null,
-          orderByClause: ds.orderByClause || null,
-          limitClause: ds.limitClause ? parseInt(ds.limitClause, 10) : null,
-        }))
+        .map((ds) => {
+          const role = this.toTemplateRoleValue(ds.role, ds.relationshipName);
+          const row = {
+            label: ds.label || "",
+            // For NestedChild, lookupField is stored in relationshipName slot (→ RelationshipName__c).
+            relationshipName: role === "NestedChild"
+              ? (ds.lookupField || ds.relationshipName || "")
+              : (ds.relationshipName || ""),
+            childObject: ds.objectApiName || "",
+            role,
+            fields: [...(ds.selectedKeys || [])],
+            fieldTypeMap: this.fieldTypeCache.get(ds.objectApiName) || {},
+            tag: ds.tag || null,
+            filterClause: ds.filterClause || null,
+            orderByClause: ds.orderByClause || null,
+            limitClause: ds.limitClause ? parseInt(ds.limitClause, 10) : null,
+          };
+          if (role === "NestedChild") {
+            row.parentAlias = ds.parentAlias || "";
+          }
+          return row;
+        })
         .filter((row) => !!row.relationshipName || !!row.childObject),
     };
 
@@ -1273,8 +1313,221 @@ export default class ZeroExportDataSourceConfig extends LightningElement {
     return this.relatedDataSourcesFormatted.length > 0;
   }
 
+  _getDsAlias(ds) {
+    // tag maps to Alias__c (the canonical alias used by DocIntentQueryPlanner).
+    // relationshipName maps to RelationshipName__c (the SF relationship or lookup field).
+    // Always prefer tag so NestedChild.parentAlias matches the stored Alias__c.
+    return ds.tag || ds.relationshipName || "";
+  }
+
+  get treeOrderedRelatedDataSources() {
+    const related = this.dataSources.filter((ds) => ds.type !== "primary");
+    const activeId = this.editorDraft?.id;
+
+    const roots = related.filter(
+      (ds) => ds.role !== "NestedChild" || !ds.parentAlias,
+    );
+    const nestedChildren = related.filter(
+      (ds) => ds.role === "NestedChild" && !!ds.parentAlias,
+    );
+
+    const childrenByParentAlias = new Map();
+    nestedChildren.forEach((ds) => {
+      const key = (ds.parentAlias || "").toLowerCase();
+      if (!childrenByParentAlias.has(key)) {
+        childrenByParentAlias.set(key, []);
+      }
+      childrenByParentAlias.get(key).push(ds);
+    });
+
+    const ordered = [];
+
+    const addWithChildren = (ds, depth) => {
+      ordered.push({ ...ds, _depth: depth });
+      const alias = this._getDsAlias(ds).toLowerCase();
+      const children = childrenByParentAlias.get(alias) || [];
+      childrenByParentAlias.delete(alias);
+      children.forEach((child) => addWithChildren(child, depth + 1));
+    };
+
+    roots.forEach((ds) => addWithChildren(ds, 0));
+
+    // Orphaned nested children (parent removed)
+    childrenByParentAlias.forEach((children) => {
+      children.forEach((ds) => ordered.push({ ...ds, _depth: 1 }));
+    });
+
+    return ordered.map((ds) => ({
+      ...ds,
+      roleLabel: this.getRoleLabel(ds.role, ds.relationshipName),
+      objectLabel:
+        ds.role === "NestedChild"
+          ? `${ds.objectApiName || "Child Object"}${ds.lookupField ? ` (via ${ds.lookupField})` : ""}`
+          : `${ds.objectApiName || "Child Object"}${ds.relationshipName ? ` (Relationship: ${ds.relationshipName})` : ""}`,
+      keyCountLabel: `${(ds.selectedKeys || []).length} field${
+        (ds.selectedKeys || []).length === 1 ? "" : "s"
+      }`,
+      // For NestedChild, relationshipName holds the lookup field — always use tag for the alias badge.
+      queryAlias:
+        ds.role === "NestedChild"
+          ? (ds.tag || "")
+          : this.isMultipleScope
+            ? (ds.tag || "")
+            : (ds.relationshipName || ""),
+      hasQueryAlias:
+        ds.role === "NestedChild"
+          ? !!(ds.tag || "").trim()
+          : this.isMultipleScope
+            ? !!(ds.tag || "").trim()
+            : !!ds.relationshipName,
+      indentStyle: ds._depth > 0 ? `margin-left:${ds._depth * 24}px` : "",
+      isAddChildOpen: ds.id === this.addChildForDsId,
+      isAddChildDisabled: ds._depth >= 4,
+      rowClass:
+        ds.id === activeId
+          ? "border border-blue-300 bg-blue-50 rounded-2xl shadow-sm px-4 py-3 flex items-start justify-between gap-4"
+          : "bg-white border border-gray-100 rounded-2xl shadow-sm px-4 py-3 flex items-start justify-between gap-4",
+    }));
+  }
+
+  get filteredAddChildRelationships() {
+    const term = (this.addChildSearch || "").trim().toLowerCase();
+    if (!term) return this.addChildRelationships;
+    return this.addChildRelationships.filter(
+      (r) =>
+        (r.label || "").toLowerCase().includes(term) ||
+        (r.apiName || "").toLowerCase().includes(term) ||
+        (r.lookupField || "").toLowerCase().includes(term),
+    );
+  }
+
+  get hasAddChildResults() {
+    return this.filteredAddChildRelationships.length > 0;
+  }
+
+  get showAddChildSearchPrompt() {
+    return (
+      !!this.addChildForDsId &&
+      !this.addChildLoading &&
+      !this.addChildRelationships.length &&
+      !(this.addChildSearch || "").trim()
+    );
+  }
+
+  get showAddChildNoResults() {
+    return (
+      !!this.addChildForDsId &&
+      !this.addChildLoading &&
+      !!(this.addChildSearch || "").trim() &&
+      !this.hasAddChildResults
+    );
+  }
+
+  handleAddChild(event) {
+    event.stopPropagation();
+    const id = event.currentTarget.dataset.id;
+    if (this.addChildForDsId === id) {
+      this.addChildForDsId = null;
+      return;
+    }
+    this.addChildForDsId = id;
+    this.addChildSearch = "";
+    this.addChildRelationships = [];
+    const ds = this.dataSources.find((d) => d.id === id);
+    if (ds && ds.objectApiName) {
+      this.loadAddChildRelationships(ds.objectApiName);
+    }
+  }
+
+  async loadAddChildRelationships(objectApiName) {
+    this.addChildLoading = true;
+    try {
+      const rels = await getChildRelationships({ objectApiName });
+      this.addChildRelationships = (rels || [])
+        .filter((rel) => !!rel.childObject)
+        .map((rel) => ({
+          label: this.extractChildLabel(rel.label, rel.childObject),
+          apiName: String(rel.childObject),
+          relationshipName: rel.relationshipName || "",
+          lookupField: rel.field || "",
+        }));
+    } catch (e) {
+      this.addChildRelationships = [];
+      console.error("Error loading child relationships:", e);
+    } finally {
+      this.addChildLoading = false;
+    }
+  }
+
+  handleAddChildSearchChange(event) {
+    let value = "";
+    if (event.detail && event.detail.value !== undefined) {
+      value = event.detail.value;
+    } else if (event.target && event.target.value !== undefined) {
+      value = event.target.value;
+    }
+    this.addChildSearch = value || "";
+  }
+
+  handleCancelAddChild() {
+    this.addChildForDsId = null;
+    this.addChildSearch = "";
+    this.addChildRelationships = [];
+  }
+
+  handleConfirmAddChild(event) {
+    event.preventDefault();
+    const parentDsId = this.addChildForDsId;
+    const apiName = event.currentTarget.dataset.apiName;
+    const label = event.currentTarget.dataset.label;
+    const lookupField = event.currentTarget.dataset.lookupField || "";
+    // Use the Salesforce relationship name (e.g. "OpportunityLineItems") as the default
+    // alias/tag so merge tokens like {{OpportunityLineItems.Name}} work immediately.
+    const sfRelationshipName = event.currentTarget.dataset.relationshipName || "";
+
+    const parentDs = this.dataSources.find((d) => d.id === parentDsId);
+    if (!parentDs || !apiName) return;
+
+    const parentAlias = this._getDsAlias(parentDs);
+    if (!parentAlias) return;
+
+    const defaultTag = sfRelationshipName || apiName;
+
+    this.dataSourceCounter += 1;
+    const newDs = {
+      id: `ds_${Date.now()}_${this.dataSourceCounter}`,
+      label: label || apiName,
+      objectApiName: apiName,
+      selectedKeys: [],
+      type: "related",
+      role: "NestedChild",
+      // lookupField is stored in relationshipName so it gets saved to RelationshipName__c.
+      relationshipName: lookupField,
+      lookupField,
+      parentAlias,
+      tag: defaultTag,
+      filterClause: "",
+      orderByClause: "",
+      limitClause: null,
+    };
+
+    this.dataSources = this.sanitizeDataSources([...this.dataSources, newDs]);
+    this._skipNextInit = true;
+    this.emitDataSourceChange();
+
+    this.addChildForDsId = null;
+    this.addChildSearch = "";
+    this.addChildRelationships = [];
+
+    this.openEditor(newDs.id);
+  }
+
   get isEditorPrimary() {
     return this.editorDraft?.type === "primary";
+  }
+
+  get isEditorNestedChild() {
+    return this.normalizeRoleValue(this.editorDraft?.role) === "NestedChild";
   }
 
   // Create New Data Source panel
@@ -1283,7 +1536,6 @@ export default class ZeroExportDataSourceConfig extends LightningElement {
     return [
       { label: "-- Select Role --", value: "" },
       { label: "Child Query", value: "ChildQuery" },
-      { label: "Parent Lookup", value: "ParentLookup" },
       { label: "Unrelated", value: "Unrelated" },
     ];
   }

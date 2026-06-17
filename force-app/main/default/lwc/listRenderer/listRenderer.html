@@ -23,10 +23,38 @@
             placeholder="Type item here…"
             oninput={handleListItemInput}
             onkeydown={handleListItemKeyDown}
+            onblur={handleListItemBlur}
             ondragover={handleMergeTokenDragOver}
             ondragleave={handleMergeTokenDragLeave}
             ondrop={handleMergeTokenDrop}
           />
+        </div>
+      </template>
+
+      <template if:true={showSuggestions}>
+        <div class="suggestion-dropdown">
+          <template
+            for:each={suggestions}
+            for:item="suggestion"
+            for:index="idx"
+          >
+            <div
+              key={suggestion.value}
+              class="suggestion-item"
+              data-value={suggestion.value}
+              data-type={suggestion.type}
+              data-index={idx}
+              onmousedown={handleSuggestionClick}
+            >
+              <template if:true={suggestion.type}>
+                <span class="suggestion-icon">
+                  <template if:false={suggestion.isField}>🗂️</template>
+                  <template if:true={suggestion.isField}>📄</template>
+                </span>
+              </template>
+              <span class="suggestion-label">{suggestion.label}</span>
+            </div>
+          </template>
         </div>
       </template>
     </div>

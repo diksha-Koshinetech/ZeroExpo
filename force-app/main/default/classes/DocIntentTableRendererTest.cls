@@ -295,6 +295,125 @@ private class DocIntentTableRendererTest {
     );
   }
 
+  // ===== openTableHeader / closeTableHeader =====
+
+  @IsTest
+  static void testOpenTableHeader_EmitsTheadTag() {
+    DocIntentRenderState state = stateInSection();
+    DocIntentTableRenderer.openTable(state);
+    DocIntentTableRenderer.openTableHeader(state);
+    String html = state.buildHtml();
+
+    System.assert(html.contains('<thead>'), 'Must emit <thead> tag');
+  }
+
+  @IsTest
+  static void testCloseTableHeader_EmitsCloseTag() {
+    DocIntentRenderState state = stateInSection();
+    DocIntentTableRenderer.openTable(state);
+    DocIntentTableRenderer.openTableHeader(state);
+    DocIntentTableRenderer.openRow(state);
+    DocIntentTableRenderer.cell(state, 'H1');
+    DocIntentTableRenderer.closeTableHeader(state);
+    String html = state.buildHtml();
+
+    System.assert(html.contains('</thead>'), 'Must emit </thead> tag');
+    System.assert(
+      html.contains('</tr>'),
+      'Must close open row before </thead>'
+    );
+    System.assertEquals(
+      DocIntentNodeType.TABLE,
+      state.peekStack(),
+      'Stack must return to TABLE after closeTableHeader'
+    );
+  }
+
+  @IsTest
+  static void testCloseTableHeader_NoOpenRow_EmitsCloseTagOnly() {
+    DocIntentRenderState state = stateInSection();
+    DocIntentTableRenderer.openTable(state);
+    DocIntentTableRenderer.openTableHeader(state);
+    DocIntentTableRenderer.openRow(state);
+    DocIntentTableRenderer.closeRow(state);
+    DocIntentTableRenderer.closeTableHeader(state);
+    String html = state.buildHtml();
+
+    System.assert(html.contains('</thead>'), 'Must emit </thead>');
+    Integer trCloseCount = html.split('</tr>', -1).size() - 1;
+    System.assertEquals(1, trCloseCount, 'Must have exactly one </tr>');
+  }
+
+  // ===== openTableBody / closeTableBody =====
+
+  @IsTest
+  static void testOpenTableBody_EmitsTbodyTag() {
+    DocIntentRenderState state = stateInSection();
+    DocIntentTableRenderer.openTable(state);
+    DocIntentTableRenderer.openTableBody(state);
+    String html = state.buildHtml();
+
+    System.assert(html.contains('<tbody>'), 'Must emit <tbody> tag');
+  }
+
+  @IsTest
+  static void testCloseTableBody_EmitsCloseTag() {
+    DocIntentRenderState state = stateInSection();
+    DocIntentTableRenderer.openTable(state);
+    DocIntentTableRenderer.openTableBody(state);
+    DocIntentTableRenderer.openRow(state);
+    DocIntentTableRenderer.cell(state, 'D1');
+    DocIntentTableRenderer.closeTableBody(state);
+    String html = state.buildHtml();
+
+    System.assert(html.contains('</tbody>'), 'Must emit </tbody> tag');
+    System.assert(
+      html.contains('</tr>'),
+      'Must close open row before </tbody>'
+    );
+    System.assertEquals(
+      DocIntentNodeType.TABLE,
+      state.peekStack(),
+      'Stack must return to TABLE after closeTableBody'
+    );
+  }
+
+  // ===== thead + tbody combined flow =====
+
+  @IsTest
+  static void testTheadTbodyFlow_ProducesCorrectStructure() {
+    DocIntentRenderState state = stateInSection();
+    DocIntentTableRenderer.openTable(state);
+
+    DocIntentTableRenderer.openTableHeader(state);
+    DocIntentTableRenderer.openRow(state);
+    DocIntentTableRenderer.cell(state, 'Col1');
+    DocIntentTableRenderer.closeTableHeader(state);
+
+    DocIntentTableRenderer.openTableBody(state);
+    DocIntentTableRenderer.openRow(state);
+    DocIntentTableRenderer.cell(state, 'Val1');
+    DocIntentTableRenderer.closeTableBody(state);
+
+    DocIntentTableRenderer.closeTable(state);
+    String html = state.buildHtml();
+
+    System.assert(html.contains('<thead>'), 'Must have thead');
+    System.assert(html.contains('</thead>'), 'Must close thead');
+    System.assert(html.contains('<tbody>'), 'Must have tbody');
+    System.assert(html.contains('</tbody>'), 'Must close tbody');
+    System.assert(html.contains('>Col1<'), 'Must contain header cell');
+    System.assert(html.contains('>Val1<'), 'Must contain body cell');
+    Integer theadIdx = html.indexOf('<thead>');
+    Integer tbodyIdx = html.indexOf('<tbody>');
+    Integer theadCloseIdx = html.indexOf('</thead>');
+    System.assert(theadIdx < theadCloseIdx, 'thead must open before it closes');
+    System.assert(
+      theadCloseIdx < tbodyIdx,
+      'thead must close before tbody opens'
+    );
+  }
+
   // ===== Full table flow =====
 
   @IsTest

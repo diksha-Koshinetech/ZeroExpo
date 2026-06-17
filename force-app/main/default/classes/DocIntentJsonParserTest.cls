@@ -325,8 +325,8 @@ private class DocIntentJsonParserTest {
     System.assert(html.contains('Cell 1'));
     System.assert(html.contains('Cell 2'));
     System.assert(
-      html.contains('border:1px solid #d1d5db'),
-      'Default table/cell border must be applied'
+      html.contains('.zx-table td'),
+      'Style block must contain .zx-table td rule for cell borders'
     );
     System.assert(
       html.contains('background-color:#f3f4f6'),

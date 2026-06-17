@@ -1,11 +1,22 @@
 public class DocIntentListRenderer {
   public static void openUl(DocIntentRenderState state) {
+    openUl(state, null);
+  }
+
+  public static void openUl(
+    DocIntentRenderState state,
+    DocIntentStyle userStyle
+  ) {
     DocIntentStructureValidator.validateCanOpenUl(
       state.peekStackOrDocument(),
       state.nextListDepth(),
       state.maxListDepth()
     );
-    state.addOpenTag('ul', state.getStyleClass('list.ul'), null);
+    state.addOpenTag(
+      'ul',
+      state.getStyleClass('list.ul'),
+      userStyle != null ? userStyle.toCss() : null
+    );
     state.pushNode(DocIntentNodeType.LIST_UL);
     state.incrementListDepth();
   }
@@ -17,12 +28,23 @@ public class DocIntentListRenderer {
   }
 
   public static void openOl(DocIntentRenderState state) {
+    openOl(state, null);
+  }
+
+  public static void openOl(
+    DocIntentRenderState state,
+    DocIntentStyle userStyle
+  ) {
     DocIntentStructureValidator.validateCanOpenOl(
       state.peekStackOrDocument(),
       state.nextListDepth(),
       state.maxListDepth()
     );
-    state.addOpenTag('ol', state.getStyleClass('list.ol'), null);
+    state.addOpenTag(
+      'ol',
+      state.getStyleClass('list.ol'),
+      userStyle != null ? userStyle.toCss() : null
+    );
     state.pushNode(DocIntentNodeType.LIST_OL);
     state.incrementListDepth();
   }

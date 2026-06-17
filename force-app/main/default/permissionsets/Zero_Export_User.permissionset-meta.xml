@@ -209,6 +209,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>TemplateDataSource__c.ParentAlias__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>TemplateDataSource__c.RelationshipName__c</field>
         <readable>true</readable>
     </fieldPermissions>

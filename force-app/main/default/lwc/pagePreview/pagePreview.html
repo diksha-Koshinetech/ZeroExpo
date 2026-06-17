@@ -1,25 +1,30 @@
 <template>
-  <div class="flex flex-col items-center justify-center gap-[10px] h-full p-4">
-    <div class="flex items-center justify-center flex-1">
-      <div
-        class="bg-white border-[1.5px] border-[#c8c4bc] rounded-[2px] shadow-[0_4px_18px_rgba(0,0,0,0.12),0_1px_4px_rgba(0,0,0,0.06)] overflow-hidden transition-[width,height] duration-[250ms]"
-        style={pageStyle}
-      >
+  <div
+    data-id="preview-root"
+    class="flex flex-col items-center justify-center gap-[10px] h-full p-4"
+  >
+    <div class="flex items-center justify-center flex-1 w-full overflow-hidden">
+      <template if:true={_measured}>
         <div
-          class="bg-[#f0f5ff] border border-dashed border-[#b0c4f8] rounded-[1px] transition-[top,right,bottom,left] duration-200"
-          style={printableStyle}
+          class="bg-white border-[1.5px] border-[#c8c4bc] rounded-[2px] shadow-[0_4px_18px_rgba(0,0,0,0.12),0_1px_4px_rgba(0,0,0,0.06)] overflow-hidden transition-[width,height] duration-[250ms]"
+          style={pageStyle}
         >
-          <template if:true={showNumberingMarker}>
-            <div class={numberingMarkerClass} aria-hidden="true">
-              <span
-                class="text-[5px] font-medium text-[#6366f1] bg-[#eef2ff] border border-[#c7d2fe] rounded-[1px] px-[2px] py-[0.5px] leading-none mx-[2px] my-[2px]"
-              >
-                {numberingMarkerText}
-              </span>
-            </div>
-          </template>
+          <div
+            class="bg-[#f0f5ff] border border-dashed border-[#b0c4f8] rounded-[1px] transition-[top,right,bottom,left] duration-200"
+            style={printableStyle}
+          >
+            <template if:true={showNumberingMarker}>
+              <div class={numberingMarkerClass} aria-hidden="true">
+                <span
+                  class="text-[5px] font-medium text-[#6366f1] bg-[#eef2ff] border border-[#c7d2fe] rounded-[1px] px-[2px] py-[0.5px] leading-none mx-[2px] my-[2px]"
+                >
+                  {numberingMarkerText}
+                </span>
+              </div>
+            </template>
+          </div>
         </div>
-      </div>
+      </template>
     </div>
     <div class="text-[10px] text-[#8f8a81] font-medium tracking-[0.02em]">
       {effectiveLabel}

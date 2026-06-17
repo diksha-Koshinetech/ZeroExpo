@@ -128,6 +128,14 @@
 
           <template if:true={tableHeaderShowHeader}>
             <div class="mb-3">
+              <c-checkbox
+                label="Repeat header on each page"
+                checked={tableHeaderRepeatHeader}
+                onchange={handleTableHeaderRepeatHeaderToggle}
+              ></c-checkbox>
+            </div>
+
+            <div class="mb-3">
               <label>H Align</label>
               <c-select
                 value={tableHeaderHAlign}

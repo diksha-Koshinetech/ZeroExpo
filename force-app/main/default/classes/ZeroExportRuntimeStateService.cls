@@ -117,6 +117,16 @@ public with sharing class ZeroExportRuntimeStateService {
     return null;
   }
 
+  public static Boolean isDebugEnabled() {
+    List<ZeroExportRuntimeState__c> rows = [
+      SELECT DebugEnabled__c
+      FROM ZeroExportRuntimeState__c
+      WHERE Name = :DEFAULT_ROW
+      LIMIT 1
+    ];
+    return !rows.isEmpty() && rows[0].DebugEnabled__c == true;
+  }
+
   public static boolean getOnboardingCompleted() {
     List<ZeroExportRuntimeState__c> rows = [
       SELECT OnboardingCompleted__c

@@ -663,8 +663,13 @@
             has-template-selected={hasTemplateSelected}
             is-read-only={isOverrideMode}
             record-scope={currentRecordScope}
+            show-activate-button={showActivateButton}
+            is-activating={isActivating}
             ondatasourcechange={handleDataSourceChange}
             onsave={handleDataSourceSave}
+            ontemplateclear={handleDataSourceTemplateClear}
+            ontemplatesave={handleDataSourceTemplateSave}
+            ontemplateactivate={handleDataSourceTemplateActivate}
           ></c-zero-export-data-source-config>
         </div>
       </template>

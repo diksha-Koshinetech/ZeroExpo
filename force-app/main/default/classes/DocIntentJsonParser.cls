@@ -533,17 +533,65 @@ public with sharing class DocIntentJsonParser {
           doc.table();
         }
         List<Object> tableChildren = (List<Object>) node.get('children');
-        if (tableChildren != null) {
-          Integer startIdx = 0;
+        if (tableChildren != null && !tableChildren.isEmpty()) {
           Map<String, Object> hc = (Map<String, Object>) node.get(
             'headerConfig'
           );
-          if (hc != null && hc.get('showHeader') == false) {
-            startIdx = 1;
-          }
-          for (Integer i = tableChildren.size() - 1; i >= startIdx; i--) {
+          Boolean showHeader = hc == null || hc.get('showHeader') != false;
+          Boolean repeatHeader = hc == null || hc.get('repeatHeader') != false;
+          Integer bodyStart = showHeader ? 1 : 0;
+
+          // Push body rows directly (no <tbody> wrapper — Flying Saucer renders
+          // tbody as a row-group block that introduces unwanted vertical space).
+          for (Integer i = tableChildren.size() - 1; i >= bodyStart; i--) {
             stackNodes.add((Map<String, Object>) tableChildren[i]);
             stackClosing.add(false);
+          }
+          // Inject column widths into each cell's style so the PDF renderer applies them.
+          if (node.containsKey('columns')) {
+            List<Object> columns = (List<Object>) node.get('columns');
+            for (Object rowObj : tableChildren) {
+              Map<String, Object> row = (Map<String, Object>) rowObj;
+              if (!row.containsKey('children'))
+                continue;
+              List<Object> cells = (List<Object>) row.get('children');
+              for (
+                Integer ci = 0; ci < cells.size() && ci < columns.size(); ci++
+              ) {
+                Map<String, Object> col = (Map<String, Object>) columns[ci];
+                String colWidth = (String) col.get('width');
+                if (String.isBlank(colWidth))
+                  continue;
+                Map<String, Object> cellNode = (Map<String, Object>) cells[ci];
+                Map<String, Object> cellStyle = cellNode.containsKey('style')
+                  ? new Map<String, Object>(
+                      (Map<String, Object>) cellNode.get('style')
+                    )
+                  : new Map<String, Object>();
+                cellStyle.put('width', colWidth);
+                cellNode.put('style', cellStyle);
+              }
+            }
+          }
+
+          // Push thead section last so it is processed first (LIFO).
+          // repeatHeader:false skips the <thead> wrapper so the header row
+          // does not repeat when the table spans multiple pages.
+          if (showHeader) {
+            if (repeatHeader) {
+              stackNodes.add(
+                new Map<String, Object>{ 'type' => '_thead_close' }
+              );
+              stackClosing.add(false);
+            }
+            stackNodes.add((Map<String, Object>) tableChildren[0]);
+            stackClosing.add(false);
+            if (repeatHeader) {
+              stackNodes.add(
+                new Map<String, Object>{ 'type' => '_thead_open' }
+              );
+              stackClosing.add(false);
+            }
           }
         }
       } else if (nodeType == 'row') {
@@ -572,6 +620,10 @@ public with sharing class DocIntentJsonParser {
         }
       } else if (nodeType == 'cell') {
         applyCell(doc, node);
+      } else if (nodeType == '_thead_open') {
+        doc.openTableHeader();
+      } else if (nodeType == '_thead_close') {
+        doc.closeTableHeader();
       }
     }
   }
@@ -672,7 +724,15 @@ public with sharing class DocIntentJsonParser {
       ? (List<Object>) node.get('items')
       : new List<Object>();
 
-    applyListItems(doc, listType, items, defaultChildListType);
+    // Read user-defined styles from the builder (font, color, spacing, border, etc.)
+    String precomputedCss = (String) node.get('_css');
+    DocIntentStyle listStyle = precomputedCss != null
+      ? DocIntentStyle.fromCss(precomputedCss)
+      : (node.containsKey('style')
+          ? parseStyle((Map<String, Object>) node.get('style'))
+          : null);
+
+    applyListItems(doc, listType, items, defaultChildListType, listStyle);
   }
 
   private static void applyListItems(
@@ -680,7 +740,7 @@ public with sharing class DocIntentJsonParser {
     String listType,
     List<Object> items
   ) {
-    applyListItems(doc, listType, items, null);
+    applyListItems(doc, listType, items, null, null);
   }
 
   private static void applyListItems(
@@ -688,6 +748,17 @@ public with sharing class DocIntentJsonParser {
     String listType,
     List<Object> items,
     String defaultChildListType
+  ) {
+    applyListItems(doc, listType, items, defaultChildListType, null);
+  }
+
+  // listStyle is applied only to the outermost ul/ol tag; nested lists inherit nothing.
+  private static void applyListItems(
+    DocIntentDocument doc,
+    String listType,
+    List<Object> items,
+    String defaultChildListType,
+    DocIntentStyle listStyle
   ) {
     String effectiveListType = normalizeListTypeVariant(listType);
     Boolean isOrdered = isOrderedListType(effectiveListType);
@@ -699,9 +770,17 @@ public with sharing class DocIntentJsonParser {
     }
 
     if (isOrdered) {
-      doc.ol();
+      if (listStyle != null) {
+        doc.ol(listStyle);
+      } else {
+        doc.ol();
+      }
     } else {
-      doc.ul();
+      if (listStyle != null) {
+        doc.ul(listStyle);
+      } else {
+        doc.ul();
+      }
     }
 
     for (Object itemObj : items) {
@@ -1519,14 +1598,6 @@ public with sharing class DocIntentJsonParser {
       return;
     }
 
-    Map<String, Object> tableStyle = tableNode.containsKey('style')
-      ? (Map<String, Object>) tableNode.get('style')
-      : new Map<String, Object>();
-    String borderSpec = resolveBorderSpec(tableStyle);
-    if (String.isBlank(borderSpec)) {
-      borderSpec = '1px solid #d1d5db';
-    }
-
     if (!tableNode.containsKey('children')) {
       return;
     }
@@ -1568,22 +1639,6 @@ public with sharing class DocIntentJsonParser {
         Map<String, Object> cellStyle = cell.containsKey('style')
           ? (Map<String, Object>) cell.get('style')
           : new Map<String, Object>();
-
-        // If no explicit border is set on the cell, apply full border.
-        // This ensures vertical and horizontal separators are visible in PDF.
-        Boolean hasExplicitCellBorder =
-          cellStyle.containsKey('border') ||
-          cellStyle.containsKey('border-top') ||
-          cellStyle.containsKey('border-right') ||
-          cellStyle.containsKey('border-bottom') ||
-          cellStyle.containsKey('border-left') ||
-          cellStyle.containsKey('border-width') ||
-          cellStyle.containsKey('border-style') ||
-          cellStyle.containsKey('border-color');
-
-        if (!hasExplicitCellBorder) {
-          cellStyle.put('border', borderSpec);
-        }
 
         // First row is the header — apply headerConfig styles as defaults.
         if (r == 0) {
@@ -1634,37 +1689,6 @@ public with sharing class DocIntentJsonParser {
         }
       }
     }
-  }
-
-  private static String resolveBorderSpec(Map<String, Object> styleData) {
-    if (styleData == null) {
-      return null;
-    }
-
-    String border = String.valueOf(styleData.get('border'));
-    if (String.isNotBlank(border) && border != 'null') {
-      return border;
-    }
-
-    String width = String.valueOf(styleData.get('border-width'));
-    String style = String.valueOf(styleData.get('border-style'));
-    String color = String.valueOf(styleData.get('border-color'));
-
-    if (String.isBlank(width) || width == 'null') {
-      width = '1px';
-    }
-    if (String.isBlank(style) || style == 'null') {
-      style = 'solid';
-    }
-    if (String.isBlank(color) || color == 'null') {
-      color = '#000000';
-    }
-
-    if (String.isNotBlank(width) && String.isNotBlank(style)) {
-      return width + ' ' + style + ' ' + color;
-    }
-
-    return null;
   }
 
   /**

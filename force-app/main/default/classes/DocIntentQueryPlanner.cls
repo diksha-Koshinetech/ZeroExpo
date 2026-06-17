@@ -11,9 +11,17 @@
  * ParentLookup traversal paths are resolved using TemplateDataSource__c.RelationshipName__c
  * (e.g. RelationshipName__c = 'Account' → 'Account.Name' in the SELECT list).
  *
+ * NestedChild data sources use breadth-first fetching: RelationshipName__c is the lookup
+ * field on the child object pointing to the parent (e.g. 'OpportunityId'), and
+ * ParentAlias__c identifies which parent TDS this level belongs to.
+ * NestedChild nodes are sorted topologically at plan-build time and depth-validated
+ * (max 4 descendant levels below primary = 5 total levels).
+ *
  * No DML, no SOQL queries, no side effects.  Fails loudly on invalid input.
  */
 public with sharing class DocIntentQueryPlanner {
+  private static final Integer MAX_NESTED_DEPTH = 4;
+
   /**
    * Immutable query plan produced by buildPlan().
    * Consumed by DocIntentDataFetcher.execute().
@@ -21,6 +29,8 @@ public with sharing class DocIntentQueryPlanner {
   public class QueryPlan {
     public final QueryNode rootQuery;
     public final List<QueryNode> unrelatedQueries;
+    /** NestedChild nodes in topological order — processed breadth-first by the fetcher */
+    public final List<NestedChildNode> nestedChildNodes;
     /** Alias → role mapping for DocIntentDataFetcher serialization bookkeeping */
     public final Map<String, String> aliasToRole;
     /** ParentLookup alias → relationship name, for SObject traversal */
@@ -29,13 +39,33 @@ public with sharing class DocIntentQueryPlanner {
     public QueryPlan(
       QueryNode rootQuery,
       List<QueryNode> unrelatedQueries,
+      List<NestedChildNode> nestedChildNodes,
       Map<String, String> aliasToRole,
       Map<String, String> parentLookupRelNames
     ) {
       this.rootQuery = rootQuery;
       this.unrelatedQueries = unrelatedQueries;
+      this.nestedChildNodes = nestedChildNodes != null
+        ? nestedChildNodes
+        : new List<NestedChildNode>();
       this.aliasToRole = aliasToRole;
       this.parentLookupRelNames = parentLookupRelNames;
+    }
+
+    // Overload for callers that have no NestedChild nodes (e.g. existing test fixtures)
+    public QueryPlan(
+      QueryNode rootQuery,
+      List<QueryNode> unrelatedQueries,
+      Map<String, String> aliasToRole,
+      Map<String, String> parentLookupRelNames
+    ) {
+      this(
+        rootQuery,
+        unrelatedQueries,
+        new List<NestedChildNode>(),
+        aliasToRole,
+        parentLookupRelNames
+      );
     }
   }
 
@@ -59,6 +89,46 @@ public with sharing class DocIntentQueryPlanner {
       this.soql = soql;
       this.role = role;
       this.bindTokens = bindTokens != null ? bindTokens : new List<String>();
+    }
+  }
+
+  /**
+   * Descriptor for a breadth-first nested child fetch.
+   *
+   * At execution time DocIntentDataFetcher:
+   *   1. Collects Ids from the parent level already in the result map
+   *   2. Runs: SELECT fields FROM objectApiName WHERE lookupField IN :parentIds
+   *   3. Groups results by lookupField value and attaches to each parent record map
+   */
+  public class NestedChildNode {
+    public final String alias;
+    public final String parentAlias;
+    public final String objectApiName;
+    /** Lookup field API name on the child pointing to the parent (e.g. 'OpportunityId') */
+    public final String lookupField;
+    public final List<String> fields;
+    public final String filter;
+    public final String orderBy;
+    public final Integer rowLimit;
+
+    public NestedChildNode(
+      String alias,
+      String parentAlias,
+      String objectApiName,
+      String lookupField,
+      List<String> fields,
+      String filter,
+      String orderBy,
+      Integer rowLimit
+    ) {
+      this.alias = alias;
+      this.parentAlias = parentAlias;
+      this.objectApiName = objectApiName;
+      this.lookupField = lookupField;
+      this.fields = fields != null ? fields : new List<String>();
+      this.filter = filter;
+      this.orderBy = orderBy;
+      this.rowLimit = rowLimit;
     }
   }
 
@@ -118,9 +188,16 @@ public with sharing class DocIntentQueryPlanner {
       unrelatedNodes.add(buildUnrelatedNode(uds));
     }
 
+    List<NestedChildNode> nestedNodes = buildNestedChildNodes(
+      b.nestedChildDs,
+      b.primaryDs.Alias__c,
+      b.childQueryDs
+    );
+
     return new QueryPlan(
       rootNode,
       unrelatedNodes,
+      nestedNodes,
       b.aliasToRole,
       b.parentLookupRelNames
     );
@@ -190,9 +267,16 @@ public with sharing class DocIntentQueryPlanner {
       unrelatedNodes.add(buildUnrelatedNode(uds));
     }
 
+    List<NestedChildNode> nestedNodes = buildNestedChildNodes(
+      b.nestedChildDs,
+      b.primaryDs.Alias__c,
+      b.childQueryDs
+    );
+
     return new QueryPlan(
       rootNode,
       unrelatedNodes,
+      nestedNodes,
       b.aliasToRole,
       b.parentLookupRelNames
     );
@@ -210,14 +294,15 @@ public with sharing class DocIntentQueryPlanner {
     public List<TemplateDataSource__c> parentLookupDs = new List<TemplateDataSource__c>();
     public List<TemplateDataSource__c> childQueryDs = new List<TemplateDataSource__c>();
     public List<TemplateDataSource__c> unrelatedDs = new List<TemplateDataSource__c>();
+    public List<TemplateDataSource__c> nestedChildDs = new List<TemplateDataSource__c>();
     public Map<String, String> aliasToRole = new Map<String, String>();
     public Map<String, String> parentLookupRelNames = new Map<String, String>();
   }
 
   /**
    * Bucket a data source list by role, validating RelationshipName__c on
-   * ParentLookup and ChildQuery entries. Throws QueryPlannerException on the
-   * first violation encountered.
+   * ParentLookup, ChildQuery, and NestedChild entries. Throws QueryPlannerException
+   * on the first violation encountered.
    */
   private static BucketedSources bucketDataSources(
     List<TemplateDataSource__c> dataSources
@@ -254,9 +339,163 @@ public with sharing class DocIntentQueryPlanner {
         b.childQueryDs.add(ds);
       } else if (role == 'Unrelated') {
         b.unrelatedDs.add(ds);
+      } else if (role == 'NestedChild') {
+        if (String.isBlank(ds.ParentAlias__c)) {
+          throw new QueryPlannerException(
+            'NestedChild data source "' +
+              ds.Alias__c +
+              '" must specify ParentAlias__c.'
+          );
+        }
+        if (String.isBlank(ds.RelationshipName__c)) {
+          throw new QueryPlannerException(
+            'NestedChild data source "' +
+              ds.Alias__c +
+              '" must specify a RelationshipName (the lookup field API name on this object pointing to the parent).'
+          );
+        }
+        if (String.isBlank(ds.PrimaryObject__c)) {
+          throw new QueryPlannerException(
+            'NestedChild data source "' +
+              ds.Alias__c +
+              '" must specify PrimaryObject__c (the API name of the object to query).'
+          );
+        }
+        b.nestedChildDs.add(ds);
       }
     }
     return b;
+  }
+
+  /**
+   * Build and validate the ordered list of NestedChildNode descriptors.
+   *
+   * Validates that every ParentAlias__c references a known alias (primary, ChildQuery,
+   * or another NestedChild), detects cycles, enforces max depth of MAX_NESTED_DEPTH
+   * descendants below primary, and returns nodes in topological order (parent before child).
+   */
+  private static List<NestedChildNode> buildNestedChildNodes(
+    List<TemplateDataSource__c> nestedChildDs,
+    String primaryAlias,
+    List<TemplateDataSource__c> childQueryDs
+  ) {
+    if (nestedChildDs.isEmpty()) {
+      return new List<NestedChildNode>();
+    }
+
+    // Collect all known aliases: primary + every NestedChild + every ChildQuery
+    // ChildQuery results are available to the fetcher at execution time, so they
+    // are valid parent anchors for NestedChild nodes.
+    Set<String> knownAliases = new Set<String>{ primaryAlias };
+    for (TemplateDataSource__c ds : nestedChildDs) {
+      knownAliases.add(ds.Alias__c);
+    }
+    for (TemplateDataSource__c ds : childQueryDs) {
+      if (String.isNotBlank(ds.Alias__c)) {
+        knownAliases.add(ds.Alias__c);
+      }
+    }
+
+    // Validate that every ParentAlias__c is a known alias
+    for (TemplateDataSource__c ds : nestedChildDs) {
+      if (!knownAliases.contains(ds.ParentAlias__c)) {
+        throw new QueryPlannerException(
+          'NestedChild data source "' +
+            ds.Alias__c +
+            '" references unknown ParentAlias__c "' +
+            ds.ParentAlias__c +
+            '". ParentAlias__c must be the alias of the Primary, a ChildQuery, or another NestedChild data source.'
+        );
+      }
+    }
+
+    // Topological sort: parent must appear before child
+    Map<String, TemplateDataSource__c> byAlias = new Map<String, TemplateDataSource__c>();
+    for (TemplateDataSource__c ds : nestedChildDs) {
+      byAlias.put(ds.Alias__c, ds);
+    }
+
+    List<TemplateDataSource__c> sorted = new List<TemplateDataSource__c>();
+    // Seed resolved with primary and all ChildQuery aliases — they are pre-resolved
+    // by the root SOQL, so NestedChild nodes that reference them can be placed first.
+    Set<String> resolved = new Set<String>{ primaryAlias };
+    for (TemplateDataSource__c ds : childQueryDs) {
+      if (String.isNotBlank(ds.Alias__c)) {
+        resolved.add(ds.Alias__c);
+      }
+    }
+    Set<String> remaining = new Set<String>(byAlias.keySet());
+
+    // Iterate up to nestedChildDs.size() times — one pass resolves at least one node
+    Integer passes = nestedChildDs.size();
+    while (!remaining.isEmpty() && passes-- > 0) {
+      Set<String> resolvedThisPass = new Set<String>();
+      for (String alias : remaining) {
+        TemplateDataSource__c ds = byAlias.get(alias);
+        if (resolved.contains(ds.ParentAlias__c)) {
+          sorted.add(ds);
+          resolvedThisPass.add(alias);
+        }
+      }
+      if (resolvedThisPass.isEmpty()) {
+        // No progress — remaining nodes form a cycle
+        throw new QueryPlannerException(
+          'NestedChild configuration contains a cycle. Affected aliases: ' +
+          String.join(new List<String>(remaining), ', ')
+        );
+      }
+      resolved.addAll(resolvedThisPass);
+      remaining.removeAll(resolvedThisPass);
+    }
+
+    // Compute depth for each node and enforce maximum.
+    // ChildQuery results sit at depth 1 relative to primary.
+    Map<String, Integer> depthByAlias = new Map<String, Integer>{
+      primaryAlias => 0
+    };
+    for (TemplateDataSource__c ds : childQueryDs) {
+      if (String.isNotBlank(ds.Alias__c)) {
+        depthByAlias.put(ds.Alias__c, 1);
+      }
+    }
+    for (TemplateDataSource__c ds : sorted) {
+      Integer parentDepth = depthByAlias.containsKey(ds.ParentAlias__c)
+        ? depthByAlias.get(ds.ParentAlias__c)
+        : 0;
+      Integer myDepth = parentDepth + 1;
+      depthByAlias.put(ds.Alias__c, myDepth);
+      if (myDepth > MAX_NESTED_DEPTH) {
+        throw new QueryPlannerException(
+          'NestedChild data source "' +
+            ds.Alias__c +
+            '" exceeds the maximum nesting depth of ' +
+            MAX_NESTED_DEPTH +
+            ' levels below the primary object.'
+        );
+      }
+    }
+
+    // Build NestedChildNode objects from the sorted TDS list
+    List<NestedChildNode> nodes = new List<NestedChildNode>();
+    for (TemplateDataSource__c ds : sorted) {
+      Integer rawLimit = ds.LimitClause__c != null &&
+        ds.LimitClause__c > 0
+        ? Integer.valueOf(ds.LimitClause__c)
+        : null;
+      nodes.add(
+        new NestedChildNode(
+          ds.Alias__c,
+          ds.ParentAlias__c,
+          ds.PrimaryObject__c,
+          ds.RelationshipName__c,
+          getFieldsForDs(ds),
+          ds.FilterClause__c,
+          ds.OrderBy__c,
+          rawLimit
+        )
+      );
+    }
+    return nodes;
   }
 
   /**

@@ -8,6 +8,21 @@
       <span class="text-xs font-semibold text-[#1664f5]">{columnLabel}</span>
     </div>
 
+    <!-- COLUMN CONFIGURATION -->
+    <div class="pe-group-heading">Column Configuration</div>
+
+    <div class="pe-row">
+      <label>Width</label>
+      <c-input
+        variant="filled"
+        type="text"
+        placeholder="e.g. 200px, 500px"
+        value={columnWidth}
+        data-key="width"
+        onchange={handleWidthChange}
+      ></c-input>
+    </div>
+
     <!-- CELL CONFIG -->
     <div class="pe-group-heading">Cell Config</div>
 
@@ -24,30 +39,16 @@
     </div>
 
     <div class="pe-row">
-      <label>Align Mode</label>
+      <label>H Align</label>
       <c-select
-        value={cellHAlignMode}
-        options={hAlignModeOptions}
+        value={cellHAlign}
+        options={hAlignOptions}
         custom-class="pe-compact"
-        data-key="hAlignMode"
+        data-key="hAlign"
         data-section="cell"
         onchange={handleChange}
       ></c-select>
     </div>
-
-    <template if:false={cellAlignIsAuto}>
-      <div class="pe-row">
-        <label>H Align</label>
-        <c-select
-          value={cellHAlign}
-          options={hAlignOptions}
-          custom-class="pe-compact"
-          data-key="hAlign"
-          data-section="cell"
-          onchange={handleChange}
-        ></c-select>
-      </div>
-    </template>
 
     <div class="pe-row">
       <label>V Align</label>

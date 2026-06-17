@@ -47,6 +47,12 @@ global with sharing class ZeroExportPdfInvoker {
       return new List<OutputWrapper>();
     }
 
+    String correlationId = ZeroExportLogger.generateCorrelationId();
+    ZeroExportLogger.info(
+      'generatePdf invoked, inputs=' + inputs.size(),
+      'ZeroExportPdfInvoker'
+    );
+
     List<OutputWrapper> outputs = initOutputs(inputs.size());
     Set<Id> templateIds = new Set<Id>();
 
@@ -61,6 +67,10 @@ global with sharing class ZeroExportPdfInvoker {
 
     Map<Id, Id> activeVersionByTemplateId = getActiveVersionByTemplateId(
       templateIds
+    );
+    ZeroExportLogger.debug(
+      'Active versions resolved: ' + activeVersionByTemplateId.size(),
+      'ZeroExportPdfInvoker'
     );
     Set<Id> activeVersionIds = new Set<Id>(activeVersionByTemplateId.values());
 
@@ -100,6 +110,12 @@ global with sharing class ZeroExportPdfInvoker {
       InputWrapper input = inputs[i];
       Id versionId = activeVersionByTemplateId.get(input.templateId);
       if (versionId == null) {
+        ZeroExportLogger.warn(
+          'No active version for templateId=' + input.templateId,
+          'ZeroExportPdfInvoker',
+          input.templateId,
+          input.recordId
+        );
         markFailed(
           outputs,
           i,
@@ -111,6 +127,12 @@ global with sharing class ZeroExportPdfInvoker {
 
       String mergedTemplateBody = mergedTemplateByVersionId.get(versionId);
       if (String.isBlank(mergedTemplateBody)) {
+        ZeroExportLogger.warn(
+          'Empty template body for templateId=' + input.templateId,
+          'ZeroExportPdfInvoker',
+          input.templateId,
+          input.recordId
+        );
         markFailed(
           outputs,
           i,
@@ -121,7 +143,12 @@ global with sharing class ZeroExportPdfInvoker {
       }
 
       try {
-        // Fetch record data if data sources exist
+        ZeroExportLogger.debug(
+          'Data fetch starting, recordId=' + input.recordId,
+          'ZeroExportPdfInvoker',
+          input.templateId,
+          input.recordId
+        );
         String recordData = '{}';
         List<TemplateDataSource__c> dataSources = dataSourcesByVersionId.get(
           versionId
@@ -135,16 +162,32 @@ global with sharing class ZeroExportPdfInvoker {
           );
           recordData = JSON.serialize(dataMap);
         }
+        ZeroExportLogger.debug(
+          'Data fetch complete, recordId=' + input.recordId,
+          'ZeroExportPdfInvoker',
+          input.templateId,
+          input.recordId
+        );
 
-        // Merge tokens into template
         String mergedTemplate = DocIntentMergeController.mergeTemplate(
           mergedTemplateBody,
           recordData
         );
+        ZeroExportLogger.debug(
+          'Token merge complete, recordId=' + input.recordId,
+          'ZeroExportPdfInvoker',
+          input.templateId,
+          input.recordId
+        );
 
-        // Render to PDF blob
         Blob pdfBlob = DocIntentJsonParser.jsonToDocument(mergedTemplate)
           .toPdf();
+        ZeroExportLogger.info(
+          'PDF rendered, recordId=' + input.recordId,
+          'ZeroExportPdfInvoker',
+          input.templateId,
+          input.recordId
+        );
         String fileName = buildFileName(input.recordId);
 
         ContentVersion cv = new ContentVersion(
@@ -156,11 +199,21 @@ global with sharing class ZeroExportPdfInvoker {
 
         pendingSaves.add(new PendingSave(i, input.recordId, fileName, cv));
       } catch (Exception ex) {
+        ZeroExportLogger.error(
+          'PDF generation failed, recordId=' +
+            input.recordId +
+            ': ' +
+            ex.getMessage(),
+          'ZeroExportPdfInvoker',
+          input.templateId,
+          input.recordId
+        );
         markFailed(outputs, i, ex.getMessage());
       }
     }
 
     if (pendingSaves.isEmpty()) {
+      ZeroExportLogger.flush(correlationId);
       return outputs;
     }
 
@@ -238,6 +291,10 @@ global with sharing class ZeroExportPdfInvoker {
       for (Integer i = 0; i < cdlResults.size(); i++) {
         PendingSave item = linksPending[i];
         if (cdlResults[i].isSuccess()) {
+          ZeroExportLogger.info(
+            'PDF linked to record, recordId=' + item.recordId,
+            'ZeroExportPdfInvoker'
+          );
           markSuccess(
             outputs,
             item.outputIndex,
@@ -245,6 +302,13 @@ global with sharing class ZeroExportPdfInvoker {
             'PDF generated and linked successfully.'
           );
         } else {
+          ZeroExportLogger.error(
+            'ContentDocumentLink insert failed, recordId=' +
+              item.recordId +
+              ': ' +
+              joinErrors(cdlResults[i].getErrors()),
+            'ZeroExportPdfInvoker'
+          );
           markFailed(
             outputs,
             item.outputIndex,
@@ -254,6 +318,7 @@ global with sharing class ZeroExportPdfInvoker {
       }
     }
 
+    ZeroExportLogger.flush(correlationId);
     return outputs;
   }
 

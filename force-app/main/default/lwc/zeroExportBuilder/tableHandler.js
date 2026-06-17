@@ -8,6 +8,7 @@ const FORMAT_TYPE_DEFAULT_ALIGN = {
 
 const DEFAULT_HEADER_CONFIG = {
   showHeader: true,
+  repeatHeader: true,
   hAlign: "center",
   vAlign: "middle",
   fontWeight: "bold",
@@ -17,8 +18,7 @@ const DEFAULT_HEADER_CONFIG = {
 
 const DEFAULT_CELL_CONFIG = {
   formatType: "text",
-  hAlignMode: "auto",
-  hAlign: "left",
+  hAlign: "auto",
   vAlign: "middle",
   fontWeight: "normal",
   truncation: false,
@@ -179,8 +179,7 @@ function updateCellConfig(documentNodes, { nodeId, sectionId, cellId, config }) 
   return nodes;
 }
 
-// Legacy — kept so existing templates load without breaking
-function updateColumnConfig(documentNodes, { nodeId, sectionId, colIndex, cellConfig }) {
+function updateColumnConfig(documentNodes, { nodeId, sectionId, colIndex, cellConfig, width }) {
   const nodes = JSON.parse(JSON.stringify(documentNodes));
 
   for (const section of nodes) {
@@ -194,7 +193,9 @@ function updateColumnConfig(documentNodes, { nodeId, sectionId, colIndex, cellCo
     while (columns.length <= colIndex) {
       columns.push(buildDefaultColumnConfig());
     }
-    columns[colIndex] = { cellConfig };
+    const colObj = { ...(columns[colIndex] || {}), cellConfig };
+    if (width) colObj.width = width;
+    columns[colIndex] = colObj;
     tableNode.columns = columns;
     break;
   }

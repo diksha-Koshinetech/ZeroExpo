@@ -247,6 +247,7 @@ export function deepCloneDocNode(node, options) {
   if (Object.prototype.hasOwnProperty.call(node, "columns") && Array.isArray(node.columns)) {
     cloned.columns = node.columns.map((col) => ({
       cellConfig: col.cellConfig ? { ...col.cellConfig } : {},
+      ...(col.width ? { width: col.width } : {}),
     }));
   }
 
@@ -653,6 +654,7 @@ export function serializeNodeState(node, options) {
     if (Array.isArray(node.columns) && node.columns.length > 0) {
       serialized.columns = node.columns.map((col) => ({
         cellConfig: col.cellConfig ? { ...col.cellConfig } : {},
+        ...(col.width ? { width: col.width } : {}),
       }));
     }
   }

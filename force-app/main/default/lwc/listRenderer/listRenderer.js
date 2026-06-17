@@ -1,6 +1,16 @@
 import { LightningElement, api, track } from "lwc";
-import { isMergeToken, styleObjectToString } from "c/editorUtils";
-import { parseMergeTokenDrop } from "c/textInputUtils";
+import {
+  buildFieldSuggestions,
+  buildObjectSuggestions,
+  isMergeToken,
+  styleObjectToString,
+} from "c/editorUtils";
+import {
+  detectSuggestionTrigger,
+  handleKeyDownSuggestions,
+  insertSuggestionLogic,
+  parseMergeTokenDrop,
+} from "c/textInputUtils";
 import getStyleByKey from "@salesforce/apex/DocIntentDefaultBaseStyles.getStyleByKey";
 
 export default class ListRenderer extends LightningElement {
@@ -14,6 +24,15 @@ export default class ListRenderer extends LightningElement {
   @track _listUlBaseStyle = "";
   @track _listOlBaseStyle = "";
   @track _listItemBaseStyle = "";
+
+  @track showSuggestions = false;
+  @track suggestions = [];
+  @track suggestionMode = "";
+  @track activeTokenPrefix = "";
+  @track activeSuggestionIndex = -1;
+
+  _activeInputElement = null;
+  _activeItemIndex = null;
 
   connectedCallback() {
     Promise.all([
@@ -64,10 +83,10 @@ export default class ListRenderer extends LightningElement {
       const prefix =
         this.listType === "ul"
           ? depth === 0
-            ? "\u2022"
+            ? "•"
             : depth === 1
-              ? "\u25e6"
-              : "\u25aa"
+              ? "◦"
+              : "▪"
           : `${olCounters[depth]}.`;
       return {
         id: `li_${this.node.id}_${index}`,
@@ -123,18 +142,64 @@ export default class ListRenderer extends LightningElement {
   handleListItemInput(event) {
     const index = parseInt(event.currentTarget.dataset.index, 10);
     if (!Number.isFinite(index)) return;
+
+    const inputEl = event.currentTarget;
+    const value = inputEl.value;
+    const cursorPos = inputEl.selectionStart;
+
+    this._activeInputElement = inputEl;
+    this._activeItemIndex = index;
+
     const flat = this.getFlatItemsWithDepth().slice();
-    flat[index] = { ...flat[index], text: event.currentTarget.value };
+    flat[index] = { ...flat[index], text: value };
     this.dispatchListUpdate(flat);
+
+    const trigger = detectSuggestionTrigger(value, cursorPos);
+    if (!trigger.mode) {
+      this.closeSuggestions();
+      return;
+    }
+    if (trigger.mode === "object") {
+      this.suggestionMode = "object";
+      this.activeTokenPrefix = trigger.tokenText;
+      this._buildObjectSuggestions(trigger.prefix);
+    } else {
+      this.suggestionMode = "field";
+      this.activeTokenPrefix = trigger.tokenText;
+      this._buildFieldSuggestions(trigger.objectName, trigger.fieldPrefix);
+    }
   }
 
   handleListItemKeyDown(event) {
     const index = parseInt(event.currentTarget.dataset.index, 10);
     if (!Number.isFinite(index)) return;
 
+    // Suggestion navigation intercepts arrow/enter/escape before list-item key handling
+    if (this.showSuggestions) {
+      const result = handleKeyDownSuggestions(
+        event,
+        this.activeSuggestionIndex,
+        this.suggestions.length,
+      );
+      if (result.type === "arrowDown" || result.type === "arrowUp") {
+        event.preventDefault();
+        this.activeSuggestionIndex = result.newIndex;
+        return;
+      }
+      if (result.type === "select") {
+        event.preventDefault();
+        const selected = this.suggestions[this.activeSuggestionIndex];
+        this._insertSuggestion(index, event.currentTarget, selected.value, selected.type);
+        return;
+      }
+      if (result.type === "escape") {
+        this.closeSuggestions();
+        return;
+      }
+    }
+
     const flat = this.getFlatItemsWithDepth().slice();
 
-    // ArrowUp: navigate to previous item
     if (event.key === "ArrowUp") {
       if (index > 0) {
         event.preventDefault();
@@ -144,7 +209,6 @@ export default class ListRenderer extends LightningElement {
       return;
     }
 
-    // ArrowDown: navigate to next item
     if (event.key === "ArrowDown") {
       if (index < flat.length - 1) {
         event.preventDefault();
@@ -203,6 +267,76 @@ export default class ListRenderer extends LightningElement {
       this._pendingFocusIndex = Math.max(0, index - 1);
       this.dispatchListUpdate(flat);
     }
+  }
+
+  handleListItemBlur() {
+    // Delay to allow mousedown on suggestion item to fire before blur closes dropdown
+    // eslint-disable-next-line @lwc/lwc/no-async-operation
+    setTimeout(() => {
+      if (document?.documentElement?.dataset?.mergeTokenDragging === "true") return;
+      this.closeSuggestions();
+    }, 200);
+  }
+
+  handleSuggestionClick(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    const selectedValue = event.currentTarget.dataset.value;
+    const selectedType = event.currentTarget.dataset.type;
+    if (this._activeInputElement == null || this._activeItemIndex == null) return;
+    this._insertSuggestion(this._activeItemIndex, this._activeInputElement, selectedValue, selectedType);
+  }
+
+  _insertSuggestion(index, inputEl, selectedValue, selectedType) {
+    const { newText, newCursorPos, completed } = insertSuggestionLogic(
+      inputEl.value,
+      inputEl.selectionStart,
+      selectedValue,
+      selectedType,
+    );
+
+    inputEl.value = newText;
+    inputEl.setSelectionRange(newCursorPos, newCursorPos);
+    inputEl.focus();
+
+    if (completed) {
+      this.closeSuggestions();
+    } else {
+      this.activeTokenPrefix = selectedValue + ".";
+      this._buildFieldSuggestions(selectedValue, "");
+    }
+
+    const flat = this.getFlatItemsWithDepth().slice();
+    flat[index] = { ...flat[index], text: newText };
+    this.dispatchListUpdate(flat);
+  }
+
+  _buildObjectSuggestions(prefix) {
+    const filtered = buildObjectSuggestions(this.mergeTokens, prefix);
+    if (filtered.length > 0) {
+      this.suggestions = filtered;
+      this.showSuggestions = true;
+      this.activeSuggestionIndex = 0;
+    } else {
+      this.closeSuggestions();
+    }
+  }
+
+  _buildFieldSuggestions(objectName, fieldPrefix) {
+    const filtered = buildFieldSuggestions(this.mergeTokens, objectName, fieldPrefix);
+    if (filtered.length > 0) {
+      this.suggestions = filtered;
+      this.showSuggestions = true;
+      this.activeSuggestionIndex = 0;
+    } else {
+      this.closeSuggestions();
+    }
+  }
+
+  closeSuggestions() {
+    this.showSuggestions = false;
+    this.suggestions = [];
+    this.activeSuggestionIndex = -1;
   }
 
   rebuildItemTree(flat) {
@@ -289,7 +423,6 @@ export default class ListRenderer extends LightningElement {
     event.preventDefault();
     event.stopPropagation();
 
-    // parseMergeTokenDrop validates the target element and merge token format.
     const drop = parseMergeTokenDrop(event, isMergeToken);
     if (!drop) return;
 

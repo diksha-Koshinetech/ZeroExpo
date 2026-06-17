@@ -50,7 +50,7 @@
 .tr-table-wrap {
   border: 1px solid rgba(0, 0, 0, 0.07);
   border-radius: 8px;
-  overflow: hidden;
+  overflow-x: auto;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07);
 }
 
@@ -96,8 +96,8 @@
   opacity: 1;
 }
 
-/* ── Header input ── */
-.tr-th input[type="text"] {
+/* ── Header textarea ── */
+.tr-th .tr-cell-textarea {
   width: 100%;
   background: transparent;
   border: none;
@@ -107,9 +107,14 @@
   color: #18181a;
   font-family: inherit;
   padding: 0;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  min-height: 1.2em;
+  display: block;
 }
 
-.tr-th input[type="text"]:focus {
+.tr-th .tr-cell-textarea:focus {
   outline: none;
   box-shadow: none;
 }
@@ -139,8 +144,8 @@
   outline-offset: -1px;
 }
 
-/* ── Body cell input ── */
-.tr-td input[type="text"] {
+/* ── Body cell textarea ── */
+.tr-td .tr-cell-textarea {
   width: 100%;
   background: transparent;
   border: none;
@@ -149,9 +154,14 @@
   color: #5f5e5b;
   font-family: inherit;
   padding: 0;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  min-height: 1.2em;
+  display: block;
 }
 
-.tr-td input[type="text"]:focus {
+.tr-td .tr-cell-textarea:focus {
   outline: none;
   box-shadow: none;
 }
@@ -190,4 +200,11 @@
   padding: 0;
   cursor: pointer;
   background: transparent;
+}
+
+/* ── Expanded column — child type selector cannot be expressed in Tailwind ── */
+.tr-col-expanded input[type="text"] {
+  white-space: nowrap;
+  width: max-content;
+  min-width: 100%;
 }

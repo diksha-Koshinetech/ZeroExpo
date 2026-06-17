@@ -751,6 +751,90 @@ private class DocIntentMergeControllerTest {
   }
 
   @IsTest
+  static void testSearchRecords_searchByRecordId_returnsResult() {
+    Account acct = [SELECT Id FROM Account LIMIT 1];
+    String recordId = acct.Id; // 18-char ID
+
+    Test.startTest();
+    List<DocIntentMergeController.LookupResult> results = DocIntentMergeController.searchRecords(
+      'Opportunity',
+      recordId
+    );
+    Test.stopTest();
+
+    // The ID fallback path runs for non-Account/Contact objects when the term
+    // looks like a Salesforce ID. No opportunity has this Account's ID, so
+    // results may be empty — but the key assertion is that no exception is thrown.
+    System.assertNotEquals(
+      null,
+      results,
+      'Should return a list (possibly empty) instead of throwing when searching by ID.'
+    );
+  }
+
+  @IsTest
+  static void testSearchRecords_contractByRecordId_returnsResult() {
+    Account acct = [SELECT Id FROM Account LIMIT 1];
+    Contract c = new Contract(
+      AccountId = acct.Id,
+      StartDate = Date.today(),
+      ContractTerm = 12
+    );
+    insert c;
+
+    Test.startTest();
+    List<DocIntentMergeController.LookupResult> results = DocIntentMergeController.searchRecords(
+      'Contract',
+      c.Id
+    );
+    Test.stopTest();
+
+    System.assertEquals(
+      1,
+      results.size(),
+      'Should find Contract by pasting its Record ID.'
+    );
+    System.assertEquals(
+      c.Id,
+      results[0].id,
+      'Returned record Id should match.'
+    );
+  }
+
+  @IsTest
+  static void testSearchRecords_deduplicationWhenBothPathsHitSameRecord() {
+    Opportunity opp = new Opportunity(
+      Name = 'Dedup Test Opp',
+      StageName = 'Prospecting',
+      CloseDate = Date.today().addDays(30),
+      AccountId = [SELECT Id FROM Account LIMIT 1]
+      .Id
+    );
+    insert opp;
+
+    Test.startTest();
+    // Passing the record ID triggers both the name-field LIKE path (no match
+    // because the ID string won't match the Name) and the ID fallback path.
+    // seenIds must deduplicate so only one LookupResult is returned.
+    List<DocIntentMergeController.LookupResult> results = DocIntentMergeController.searchRecords(
+      'Opportunity',
+      opp.Id
+    );
+    Test.stopTest();
+
+    System.assertEquals(
+      1,
+      results.size(),
+      'seenIds deduplication should prevent the same record appearing twice.'
+    );
+    System.assertEquals(
+      opp.Id,
+      results[0].id,
+      'Returned record should be the opportunity searched by ID.'
+    );
+  }
+
+  @IsTest
   static void testMergeTemplate_visibilityOnRepeatedItem_perItemContext() {
     // Visibility condition references Contacts.IsPrimary which only exists after
     // the item context is bound. Without the fix, the condition is evaluated
@@ -790,5 +874,357 @@ private class DocIntentMergeControllerTest {
       !result.contains('Bob'),
       'Secondary contact should be hidden when IsPrimary != true.'
     );
+  }
+
+  @IsTest
+  static void testTableGroupExpansion_multilevelHierarchy() {
+    // Two opportunities, each with its own line items nested inside.
+    Map<String, Object> opp1 = new Map<String, Object>{
+      'Id' => '006000000000001AAA',
+      'Name' => 'Deal Alpha',
+      'StageName' => 'Prospecting',
+      'OpportunityLineItem' => new List<Object>{
+        new Map<String, Object>{ 'Name' => 'Alpha Widget' },
+        new Map<String, Object>{ 'Name' => 'Alpha Gadget' }
+      }
+    };
+    Map<String, Object> opp2 = new Map<String, Object>{
+      'Id' => '006000000000002AAA',
+      'Name' => 'Deal Beta',
+      'StageName' => 'Closed Won',
+      'OpportunityLineItem' => new List<Object>{
+        new Map<String, Object>{ 'Name' => 'Beta Service' }
+      }
+    };
+
+    Map<String, Object> mergeData = new Map<String, Object>{
+      'Opportunities' => new List<Object>{ opp1, opp2 },
+      // Flat aggregate (simulates what DataFetcher puts at top-level)
+      'OpportunityLineItem' => new List<Object>{
+        new Map<String, Object>{ 'Name' => 'Alpha Widget' },
+        new Map<String, Object>{ 'Name' => 'Alpha Gadget' },
+        new Map<String, Object>{ 'Name' => 'Beta Service' }
+      }
+    };
+
+    // Table: header row + opp row + static "Items" row + line-item row
+    String templateJson =
+      '{"nodes": [{"type":"table","children": [' +
+      '{"type":"row","children":[{"type":"cell","value":"Opportunity"},{"type":"cell","value":"Stage"}]},' +
+      '{"type":"row","children":[{"type":"cell","value":"{{Opportunities.Name}}"},{"type":"cell","value":"{{Opportunities.StageName}}"}]},' +
+      '{"type":"row","children":[{"type":"cell","value":""},{"type":"cell","value":"Items"}]},' +
+      '{"type":"row","children":[{"type":"cell","value":""},{"type":"cell","value":"{{OpportunityLineItem.Name}}"}]}' +
+      ']}]}';
+
+    Test.startTest();
+    String mergedJson = DocIntentMergeController.mergeTemplate(
+      templateJson,
+      JSON.serialize(mergeData)
+    );
+    Test.stopTest();
+
+    // Both opportunity names must appear
+    System.assert(
+      mergedJson.contains('Deal Alpha'),
+      'Opp 1 name should appear.'
+    );
+    System.assert(
+      mergedJson.contains('Deal Beta'),
+      'Opp 2 name should appear.'
+    );
+
+    // Line items should be grouped: Alpha items before Beta item
+    Integer alphaWidgetIdx = mergedJson.indexOf('Alpha Widget');
+    Integer alphaGadgetIdx = mergedJson.indexOf('Alpha Gadget');
+    Integer betaIdx = mergedJson.indexOf('Beta Service');
+    Integer dealBetaIdx = mergedJson.indexOf('Deal Beta');
+
+    System.assert(alphaWidgetIdx > 0, 'Alpha Widget line item should appear.');
+    System.assert(alphaGadgetIdx > 0, 'Alpha Gadget line item should appear.');
+    System.assert(betaIdx > 0, 'Beta Service line item should appear.');
+
+    // Alpha items should come before Beta item (grouped under Deal Alpha)
+    System.assert(
+      alphaWidgetIdx < betaIdx && alphaGadgetIdx < betaIdx,
+      'Deal Alpha line items should appear before Deal Beta line items.'
+    );
+    // Deal Beta header row should appear before Beta line item
+    System.assert(
+      dealBetaIdx < betaIdx,
+      'Deal Beta opportunity row should precede its line item row.'
+    );
+
+    System.assert(
+      !mergedJson.contains('{{Opportunities.Name}}'),
+      'Opportunities token should be fully resolved.'
+    );
+    System.assert(
+      !mergedJson.contains('{{OpportunityLineItem.Name}}'),
+      'OpportunityLineItem token should be fully resolved.'
+    );
+  }
+
+  // ── Aggregation tests ──────────────────────────────────────────────────────
+
+  @IsTest
+  static void testAgg_count_global() {
+    Map<String, Object> data = new Map<String, Object>{
+      'Contacts' => new List<Object>{
+        new Map<String, Object>{ 'Name' => 'Alice' },
+        new Map<String, Object>{ 'Name' => 'Bob' },
+        new Map<String, Object>{ 'Name' => 'Carol' }
+      }
+    };
+    String tmpl = '{"nodes":[{"type":"paragraph","value":"Total: {{Contacts.count}}"}]}';
+    Test.startTest();
+    String result = DocIntentMergeController.mergeTemplate(
+      tmpl,
+      JSON.serialize(data)
+    );
+    Test.stopTest();
+    System.assert(result.contains('Total: 3'), 'count should resolve to 3.');
+    System.assert(
+      !result.contains('{{Contacts.count}}'),
+      'Token should be resolved.'
+    );
+  }
+
+  @IsTest
+  static void testAgg_sum_global() {
+    Map<String, Object> data = new Map<String, Object>{
+      'Lines' => new List<Object>{
+        new Map<String, Object>{ 'Amount' => 100 },
+        new Map<String, Object>{ 'Amount' => 250 },
+        new Map<String, Object>{ 'Amount' => 50 }
+      }
+    };
+    String tmpl = '{"nodes":[{"type":"paragraph","value":"Total: {{Lines.sum(Amount)}}"}]}';
+    Test.startTest();
+    String result = DocIntentMergeController.mergeTemplate(
+      tmpl,
+      JSON.serialize(data)
+    );
+    Test.stopTest();
+    System.assert(result.contains('Total: 400'), 'sum should be 400.');
+  }
+
+  @IsTest
+  static void testAgg_minMaxAvg_global() {
+    Map<String, Object> data = new Map<String, Object>{
+      'Lines' => new List<Object>{
+        new Map<String, Object>{ 'Price' => 10 },
+        new Map<String, Object>{ 'Price' => 30 },
+        new Map<String, Object>{ 'Price' => 20 }
+      }
+    };
+    String tmpl = '{"nodes":[{"type":"paragraph","value":"Min:{{Lines.min(Price)}} Max:{{Lines.max(Price)}} Avg:{{Lines.avg(Price)}}"}]}';
+    Test.startTest();
+    String result = DocIntentMergeController.mergeTemplate(
+      tmpl,
+      JSON.serialize(data)
+    );
+    Test.stopTest();
+    System.assert(result.contains('Min:10'), 'min should be 10.');
+    System.assert(result.contains('Max:30'), 'max should be 30.');
+    System.assert(result.contains('Avg:20'), 'avg of 10+30+20 / 3 = 20.');
+  }
+
+  @IsTest
+  static void testAgg_countDoesNotTriggerListExpansion() {
+    // A paragraph with only {{Contacts.count}} must render ONCE (not repeated per contact).
+    Map<String, Object> data = new Map<String, Object>{
+      'Contacts' => new List<Object>{
+        new Map<String, Object>{ 'Name' => 'Alice' },
+        new Map<String, Object>{ 'Name' => 'Bob' }
+      }
+    };
+    String tmpl = '{"nodes":[{"type":"paragraph","value":"Contacts: {{Contacts.count}}"}]}';
+    Test.startTest();
+    String result = DocIntentMergeController.mergeTemplate(
+      tmpl,
+      JSON.serialize(data)
+    );
+    Test.stopTest();
+    // The paragraph should appear exactly once (not duplicated per contact).
+    System.assertEquals(
+      1,
+      result.countMatches('"value":"Contacts: 2"'),
+      'Paragraph should appear once with resolved count, not repeated per item.'
+    );
+  }
+
+  @IsTest
+  static void testAgg_crossLevelRollup() {
+    // {{Opps.sum(Lines.Amount)}} — sum nested child field across parent list
+    Map<String, Object> data = new Map<String, Object>{
+      'Opps' => new List<Object>{
+        new Map<String, Object>{
+          'Name' => 'Deal A',
+          'Lines' => new List<Object>{
+            new Map<String, Object>{ 'Amount' => 100 },
+            new Map<String, Object>{ 'Amount' => 200 }
+          }
+        },
+        new Map<String, Object>{
+          'Name' => 'Deal B',
+          'Lines' => new List<Object>{
+            new Map<String, Object>{ 'Amount' => 50 }
+          }
+        }
+      }
+    };
+    String tmpl = '{"nodes":[{"type":"paragraph","value":"Grand total: {{Opps.sum(Lines.Amount)}}"}]}';
+    Test.startTest();
+    String result = DocIntentMergeController.mergeTemplate(
+      tmpl,
+      JSON.serialize(data)
+    );
+    Test.stopTest();
+    System.assert(
+      result.contains('Grand total: 350'),
+      'Cross-level sum should be 350.'
+    );
+  }
+
+  @IsTest
+  static void testAgg_perItemCountInTableGroup() {
+    // Inside a multi-level table, {{Lines.count}} should show per-parent count.
+    Map<String, Object> opp1 = new Map<String, Object>{
+      'Id' => '006000000000001AAA',
+      'Name' => 'Opp One',
+      'Lines' => new List<Object>{
+        new Map<String, Object>{ 'Name' => 'L1' },
+        new Map<String, Object>{ 'Name' => 'L2' }
+      }
+    };
+    Map<String, Object> opp2 = new Map<String, Object>{
+      'Id' => '006000000000002AAA',
+      'Name' => 'Opp Two',
+      'Lines' => new List<Object>{ new Map<String, Object>{ 'Name' => 'L3' } }
+    };
+    Map<String, Object> data = new Map<String, Object>{
+      'Opps' => new List<Object>{ opp1, opp2 },
+      'Lines' => new List<Object>{
+        new Map<String, Object>{ 'Name' => 'L1' },
+        new Map<String, Object>{ 'Name' => 'L2' },
+        new Map<String, Object>{ 'Name' => 'L3' }
+      }
+    };
+    // Table: header + opp row (with per-opp line count) + lines row
+    String tmpl =
+      '{"nodes":[{"type":"table","children":[' +
+      '{"type":"row","children":[{"type":"cell","value":"Opp"},{"type":"cell","value":"# Lines"}]},' +
+      '{"type":"row","children":[{"type":"cell","value":"{{Opps.Name}}"},{"type":"cell","value":"{{Lines.count}}"}]},' +
+      '{"type":"row","children":[{"type":"cell","value":""},{"type":"cell","value":"{{Lines.Name}}"}]}' +
+      ']}]}';
+    Test.startTest();
+    String result = DocIntentMergeController.mergeTemplate(
+      tmpl,
+      JSON.serialize(data)
+    );
+    Test.stopTest();
+    // Opp One has 2 lines → count = 2; Opp Two has 1 line → count = 1
+    System.assert(
+      result.contains('"value":"2"'),
+      'Opp One should show count=2.'
+    );
+    System.assert(
+      result.contains('"value":"1"'),
+      'Opp Two should show count=1.'
+    );
+  }
+
+  @IsTest
+  static void testListItemsExpandPerRecord() {
+    // A single template item referencing a list alias should produce one output
+    // item per record — the same expansion semantics as table rows.
+    String templateJson =
+      '{' +
+      '"nodes": [{' +
+      '"type": "list",' +
+      '"listType": "ul",' +
+      '"items": [' +
+      '{"text": "{{Contacts.LastName}}", "children": [' +
+      '{"text": "{{Notes.Body}}", "children": []}' +
+      ']}' +
+      ']' +
+      '}]}';
+
+    Map<String, Object> note1 = new Map<String, Object>{ 'Body' => 'Note A' };
+    Map<String, Object> note2 = new Map<String, Object>{ 'Body' => 'Note B' };
+    Map<String, Object> contact1 = new Map<String, Object>{
+      'LastName' => 'Smith',
+      'Notes' => new List<Object>{ note1 }
+    };
+    Map<String, Object> contact2 = new Map<String, Object>{
+      'LastName' => 'Jones',
+      'Notes' => new List<Object>{ note2 }
+    };
+    Map<String, Object> mergeData = new Map<String, Object>{
+      'Contacts' => new List<Object>{ contact1, contact2 }
+    };
+
+    Test.startTest();
+    String merged = DocIntentMergeController.mergeTemplate(
+      templateJson,
+      JSON.serialize(mergeData)
+    );
+    Test.stopTest();
+
+    System.assert(merged.contains('Smith'), 'First contact should appear');
+    System.assert(merged.contains('Jones'), 'Second contact should appear');
+    System.assert(
+      merged.contains('Note A'),
+      'Nested child item for first contact should appear'
+    );
+    System.assert(
+      merged.contains('Note B'),
+      'Nested child item for second contact should appear'
+    );
+    System.assert(!merged.contains('{{'), 'No unresolved tokens should remain');
+  }
+
+  @IsTest
+  static void testMergeTokensInListItems() {
+    String templateJson =
+      '{' +
+      '"nodes": [{' +
+      '"type": "list",' +
+      '"listType": "ul",' +
+      '"items": [' +
+      '{"text": "Name: {{Account.Name}}", "children": []},' +
+      '{"text": "Industry: {{Account.Industry}}", "children": [' +
+      '{"text": "Sub: {{Account.Name}}", "children": []}' +
+      ']}' +
+      ']' +
+      '}]}';
+
+    Map<String, Object> mergeData = new Map<String, Object>{
+      'Account' => new Map<String, Object>{
+        'Name' => 'Acme Corp',
+        'Industry' => 'Technology'
+      }
+    };
+
+    Test.startTest();
+    String merged = DocIntentMergeController.mergeTemplate(
+      templateJson,
+      JSON.serialize(mergeData)
+    );
+    Test.stopTest();
+
+    System.assert(
+      merged.contains('Name: Acme Corp'),
+      'Top-level list item text token should be resolved'
+    );
+    System.assert(
+      merged.contains('Industry: Technology'),
+      'Second list item text token should be resolved'
+    );
+    System.assert(
+      merged.contains('Sub: Acme Corp'),
+      'Nested child list item token should be resolved'
+    );
+    System.assert(!merged.contains('{{'), 'No unresolved tokens should remain');
   }
 }

@@ -6,7 +6,6 @@ const LABELS = {
   enabled: "Enable page numbers",
   position: "Position",
   format: "Format",
-  startFrom: "Start from",
   headerLeft: "Header left",
   headerCenter: "Header center",
   headerRight: "Header right",
@@ -51,7 +50,6 @@ export default class PageNumberingPanel extends LightningElement {
     enabled: LABELS.enabled,
     position: LABELS.position,
     format: LABELS.format,
-    startFrom: LABELS.startFrom,
     advancedNote: LABELS.advancedNote,
   };
 
@@ -122,10 +120,6 @@ export default class PageNumberingPanel extends LightningElement {
     }));
   }
 
-  get startFromValue() {
-    return this.startFrom ?? 1;
-  }
-
   // ===== Lifecycle =====
 
   connectedCallback() {
@@ -151,12 +145,6 @@ export default class PageNumberingPanel extends LightningElement {
     if (value && value !== this.format) {
       this._fireChange({ format: value });
     }
-  }
-
-  handleStartFromChange(event) {
-    const raw = parseInt(event.target.value, 10);
-    const val = isNaN(raw) || raw < 1 ? 1 : raw;
-    this._fireChange({ startFrom: val });
   }
 
   // ===== Private Helpers =====

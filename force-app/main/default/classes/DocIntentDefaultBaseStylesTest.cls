@@ -113,15 +113,32 @@ private class DocIntentDefaultBaseStylesTest {
       .properties();
     Map<String, String> cellProps = base.styles().get('cell.base').properties();
 
+    // border-collapse:separate + border-spacing:0 simulates collapsed borders
+    // without triggering the Flying Saucer bug where collapse is ignored in
+    // -fs-table-paginate:paginate mode. The :first-child CSS rules in
+    // DocIntentDocument.build() restore outer border edges.
     System.assertEquals(
-      '1px solid #d1d5db',
-      tableProps.get('border'),
-      'table.base must provide default border'
+      'separate',
+      tableProps.get('border-collapse'),
+      'table.base must use border-collapse:separate for Flying Saucer paginate compatibility'
     );
     System.assertEquals(
-      '1px solid #d1d5db',
-      cellProps.get('border'),
-      'cell.base must provide default border'
+      '0',
+      tableProps.get('border-spacing'),
+      'table.base must set border-spacing:0 to eliminate gaps in separate mode'
+    );
+    System.assert(
+      !tableProps.containsKey('border'),
+      'table.base must not set border shorthand'
+    );
+    System.assertEquals(
+      '8px',
+      cellProps.get('padding'),
+      'cell.base must retain default padding'
+    );
+    System.assert(
+      !cellProps.containsKey('border'),
+      'cell.base must not set border shorthand (CSS rules in build() handle cell borders)'
     );
   }
 

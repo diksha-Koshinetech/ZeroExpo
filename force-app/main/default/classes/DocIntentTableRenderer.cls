@@ -27,6 +27,28 @@ public class DocIntentTableRenderer {
     state.popNode(DocIntentNodeType.TABLE);
   }
 
+  public static void openTableHeader(DocIntentRenderState state) {
+    state.add('<thead>');
+  }
+
+  public static void closeTableHeader(DocIntentRenderState state) {
+    if (state.peekStackOrDocument() == DocIntentNodeType.ROW) {
+      closeRow(state);
+    }
+    state.add('</thead>');
+  }
+
+  public static void openTableBody(DocIntentRenderState state) {
+    state.add('<tbody>');
+  }
+
+  public static void closeTableBody(DocIntentRenderState state) {
+    if (state.peekStackOrDocument() == DocIntentNodeType.ROW) {
+      closeRow(state);
+    }
+    state.add('</tbody>');
+  }
+
   public static void openRow(DocIntentRenderState state) {
     // Design intent: DocIntentDocument deliberately exposes no endRow() method.
     // Rows are implicitly closed when the next row() call arrives, mirroring

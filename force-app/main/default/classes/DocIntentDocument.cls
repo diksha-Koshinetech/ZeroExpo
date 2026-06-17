@@ -236,6 +236,20 @@ public class DocIntentDocument {
       'span[data-docintent-counter="pages"]::before{content:counter(pages);}'
     );
 
+    // Flying Saucer CSS for repeating table headers and clean cell borders.
+    // paginate mode repeats <thead> on each page; separate+border-spacing:0
+    // simulates collapsed borders without triggering the Flying Saucer bug
+    // where border-collapse:collapse is ignored in paginate mode.
+    // :first-child selectors restore the top and left outer edges that the
+    // directional-border approach omits from interior cells.
+    state.add(
+      'table{-fs-table-paginate:paginate;}' +
+        'thead{display:table-header-group;}' +
+        '.zx-table td,.zx-table th{border-bottom:1px solid #d1d5db;border-right:1px solid #d1d5db;}' +
+        '.zx-table tr:first-child td,.zx-table tr:first-child th{border-top:1px solid #d1d5db;}' +
+        '.zx-table tr td:first-child,.zx-table tr th:first-child{border-left:1px solid #d1d5db;}'
+    );
+
     // Header: use @page margin box when counter spans present (Flying Saucer
     // caveat); otherwise use the standard running element model.
     if (!String.isBlank(resolvedHeaderHtml)) {
@@ -444,6 +458,17 @@ public class DocIntentDocument {
     return this;
   }
 
+  public DocIntentDocument ul(DocIntentStyle style) {
+    if (isBuilt) {
+      throw new DocIntentRenderException(
+        'ul() cannot be called after document is built'
+      );
+    }
+    ensureState();
+    DocIntentListRenderer.openUl(state, style);
+    return this;
+  }
+
   public DocIntentDocument ol() {
     if (isBuilt) {
       throw new DocIntentRenderException(
@@ -452,6 +477,17 @@ public class DocIntentDocument {
     }
     ensureState();
     DocIntentListRenderer.openOl(state);
+    return this;
+  }
+
+  public DocIntentDocument ol(DocIntentStyle style) {
+    if (isBuilt) {
+      throw new DocIntentRenderException(
+        'ol() cannot be called after document is built'
+      );
+    }
+    ensureState();
+    DocIntentListRenderer.openOl(state, style);
     return this;
   }
 
@@ -795,6 +831,50 @@ public class DocIntentDocument {
       state.peekStackOrDocument()
     );
     DocIntentTableRenderer.cell(state, value, style);
+    return this;
+  }
+
+  public DocIntentDocument openTableHeader() {
+    if (isBuilt) {
+      throw new DocIntentRenderException(
+        'openTableHeader() cannot be called after document is built'
+      );
+    }
+    ensureState();
+    DocIntentTableRenderer.openTableHeader(state);
+    return this;
+  }
+
+  public DocIntentDocument closeTableHeader() {
+    if (isBuilt) {
+      throw new DocIntentRenderException(
+        'closeTableHeader() cannot be called after document is built'
+      );
+    }
+    ensureState();
+    DocIntentTableRenderer.closeTableHeader(state);
+    return this;
+  }
+
+  public DocIntentDocument openTableBody() {
+    if (isBuilt) {
+      throw new DocIntentRenderException(
+        'openTableBody() cannot be called after document is built'
+      );
+    }
+    ensureState();
+    DocIntentTableRenderer.openTableBody(state);
+    return this;
+  }
+
+  public DocIntentDocument closeTableBody() {
+    if (isBuilt) {
+      throw new DocIntentRenderException(
+        'closeTableBody() cannot be called after document is built'
+      );
+    }
+    ensureState();
+    DocIntentTableRenderer.closeTableBody(state);
     return this;
   }
 

@@ -86,25 +86,6 @@
           </template>
         </div>
       </div>
-
-      <!-- Start from -->
-      <div class="flex flex-col gap-[6px]">
-        <div
-          class="text-[9px] font-semibold tracking-[0.04em] uppercase text-[#a5a39e]"
-        >
-          {label.startFrom}
-        </div>
-        <div class="w-[80px]">
-          <input
-            type="number"
-            min="1"
-            step="1"
-            value={startFromValue}
-            class="w-full border border-black/[0.12] rounded-md bg-[#f7f6f2] text-[#18181a] text-xs px-2 py-[5px] min-h-[28px] outline-none transition-[border-color,box-shadow,background] duration-[130ms] focus:bg-white focus:border-[#1664f5] focus:shadow-[0_0_0_3px_rgba(22,100,245,0.1)]"
-            oninput={handleStartFromChange}
-          />
-        </div>
-      </div>
     </template>
   </div>
 </template>

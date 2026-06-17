@@ -17,7 +17,7 @@ import {
 const PURE_MERGE_FIELD_RE = /^\{\{([^{}]+)\}\}$/;
 
 const DEFAULT_BODY_CELL_CONFIG = {
-  formatType: "text", hAlignMode: "auto", hAlign: "left",
+  formatType: "text", hAlign: "auto",
   vAlign: "middle", fontWeight: "normal", truncation: false,
 };
 
@@ -35,6 +35,7 @@ export default class TableRenderer extends LightningElement {
   @api mergeTokens = [];
   @api fieldTypeMap = {};
   @track selectedCellId = null;
+  @track _expandedColIndices = new Set();
 
   @track showSuggestions = false;
   @track suggestions = [];
@@ -44,6 +45,89 @@ export default class TableRenderer extends LightningElement {
   @track _activeInputElement = null;
 
   _undoStack = new UndoStack();
+  _resizingColIndex = null;
+  _resizeStartX = 0;
+  _resizeStartWidth = 0;
+  _boundResizeMouseMove = null;
+  _boundResizeMouseUp = null;
+  _boundHandleOutsidePointerDown = null;
+  _suppressNextExpand = false;
+
+  connectedCallback() {
+    this._boundHandleOutsidePointerDown = this._handleOutsidePointerDown.bind(this);
+    // eslint-disable-next-line @lwc/lwc/no-document-query
+    document.addEventListener("pointerdown", this._boundHandleOutsidePointerDown, { capture: true });
+  }
+
+  disconnectedCallback() {
+    if (this._boundHandleOutsidePointerDown) {
+      // eslint-disable-next-line @lwc/lwc/no-document-query
+      document.removeEventListener("pointerdown", this._boundHandleOutsidePointerDown, { capture: true });
+      this._boundHandleOutsidePointerDown = null;
+    }
+  }
+
+  _handleOutsidePointerDown(event) {
+    if (this._expandedColIndices.size === 0) {
+      this._suppressNextExpand = false;
+      return;
+    }
+
+    const thElements = this.template.querySelectorAll("th.tr-th");
+    let clickedInsideExpanded = false;
+
+    // Check if click landed inside any expanded <th> header
+    this._expandedColIndices.forEach((colIdx) => {
+      const th = thElements[colIdx];
+      if (!(th instanceof HTMLElement)) return;
+      const rect = th.getBoundingClientRect();
+      if (
+        event.clientX >= rect.left && event.clientX <= rect.right &&
+        event.clientY >= rect.top && event.clientY <= rect.bottom
+      ) {
+        clickedInsideExpanded = true;
+      }
+    });
+
+    // Allow clicks on body cells in the same expanded column (coordinate-based — event.target
+    // is retargeted to the host element in LWC document listeners, so closest() won't work)
+    if (!clickedInsideExpanded) {
+      this._expandedColIndices.forEach((colIdx) => {
+        const tds = this.template.querySelectorAll(`td[data-col-index="${colIdx}"]`);
+        tds.forEach((td) => {
+          if (!(td instanceof HTMLElement)) return;
+          const rect = td.getBoundingClientRect();
+          if (
+            event.clientX >= rect.left && event.clientX <= rect.right &&
+            event.clientY >= rect.top && event.clientY <= rect.bottom
+          ) {
+            clickedInsideExpanded = true;
+          }
+        });
+      });
+    }
+
+    if (!clickedInsideExpanded) {
+      this._expandedColIndices = new Set();
+      this._suppressNextExpand = true;
+    }
+  }
+
+  renderedCallback() {
+    const cellValueMap = new Map();
+    for (const row of (this.node?.children || [])) {
+      for (const cell of (row.children || [])) {
+        cellValueMap.set(cell.id, cell.value || "");
+      }
+    }
+    this.template.querySelectorAll("textarea.tr-cell-textarea").forEach((ta) => {
+      const expected = cellValueMap.get(ta.dataset.id) ?? "";
+      // Only sync value when the textarea is not focused to avoid disrupting active input
+      if (this.template.activeElement !== ta && ta.value !== expected) {
+        ta.value = expected;
+      }
+    });
+  }
 
   // Styles applied to <th> element: background-color and vertical-align
   _resolveHeaderThStyle() {
@@ -69,7 +153,7 @@ export default class TableRenderer extends LightningElement {
     if (!config) return {};
     const c = config;
     const styles = {};
-    const align = c.hAlignMode === "auto"
+    const align = c.hAlign === "auto"
       ? ({ text: "left", "number-currency": "right", number: "right", currency: "right", date: "center" }[c.formatType] || "left")
       : (c.hAlign || "left");
     styles["text-align"] = align;
@@ -108,6 +192,8 @@ export default class TableRenderer extends LightningElement {
           ...row,
           isHeader,
           computedRowStyle: styleObjectToString(rowStyleForRender),
+          colorValue: row.style?.color || "#000000",
+          bgColorValue: row.style?.["background-color"] || "#ffffff",
           children: row.children.map((cell, colIdx) => {
             const colCellConfig = this.node.columns?.[colIdx]?.cellConfig;
             const resolvedConfig = isHeader
@@ -116,9 +202,12 @@ export default class TableRenderer extends LightningElement {
             const colInputStyleOverrides = isHeader
               ? headerInputStyles
               : this._resolveCellConfigStyle(resolvedConfig);
-            const merged = { ...colInputStyleOverrides, ...(cell.style || {}) };
+            // Seed row-level color so it reaches the <input> — inputs don't inherit
+            // CSS color from <tr> in browsers, but the PDF renderer applies it directly.
+            const rowColorBase = (!isHeader && row.style?.color) ? { color: row.style.color } : {};
+            const merged = { ...rowColorBase, ...colInputStyleOverrides, ...(cell.style || {}) };
             // Layout props (width, padding, background-color) belong on the th/td container,
-            // not the input element — input must stay width:100% to fill its cell.
+            // not the textarea element — textarea must stay width:100% to fill its cell.
             const CONTAINER_PROPS = new Set(["width", "padding", "padding-top", "padding-right", "padding-bottom", "padding-left", "background-color", "vertical-align", "border"]);
             const containerStyle = {};
             const inputStyle = {};
@@ -126,15 +215,34 @@ export default class TableRenderer extends LightningElement {
               if (CONTAINER_PROPS.has(k)) containerStyle[k] = v;
               else inputStyle[k] = v;
             }
+            // Apply configured column width to the cell container
+            const colWidth = this.node.columns?.[colIdx]?.width;
+            if (colWidth) containerStyle.width = colWidth;
             const isSelected = cell.id === this.selectedCellId;
+            const isExpanded = this._expandedColIndices.has(colIdx);
+            let thStyle = '';
+            if (isExpanded) {
+              thStyle = 'width: auto; min-width: max-content';
+            } else if (colWidth) {
+              thStyle = `width: ${colWidth}; min-width: ${colWidth}`;
+            }
+            const thClass = [
+              isSelected ? "tr-th tr-col-selected" : "tr-th",
+              isExpanded ? "tr-col-expanded" : "",
+            ].filter(Boolean).join(" ");
+            const tdClass = isSelected ? "tr-td tr-col-selected" : "tr-td";
+            const baseThStyle = isHeader ? styleObjectToString(headerThStyles) : "";
+            const computedThStyle = thStyle
+              ? (baseThStyle ? `${baseThStyle}; ${thStyle}` : thStyle)
+              : baseThStyle;
             return {
               ...cell,
               colIndex: colIdx,
-              thClass: isSelected ? "tr-th tr-col-selected" : "tr-th",
-              tdClass: isSelected ? "tr-td tr-col-selected" : "tr-td",
+              thClass,
+              tdClass,
               computedContainerStyle: styleObjectToString(containerStyle),
               computedCellStyle: styleObjectToString(inputStyle),
-              computedThStyle: isHeader ? styleObjectToString({ ...containerStyle, ...headerThStyles }) : "",
+              computedThStyle,
             };
           }),
         };
@@ -155,6 +263,12 @@ export default class TableRenderer extends LightningElement {
     return rows.slice(1);
   }
 
+  get tableWrapClass() {
+    return this._expandedColIndices.size > 0
+      ? "tr-table-wrap overflow-x-auto overflow-y-visible"
+      : "tr-table-wrap";
+  }
+
   get tableComputedStyle() {
     const styleStr = styleObjectToString(this.node?.style || {});
     const baseStyles = "border-collapse: collapse; width: 100% !important";
@@ -172,6 +286,11 @@ export default class TableRenderer extends LightningElement {
 
     if (inputEl.tagName === "INPUT" || inputEl.tagName === "TEXTAREA") {
       this.fireValueChange(inputEl);
+      // Auto-resize for browsers that don't support field-sizing:content
+      if (inputEl.tagName === "TEXTAREA") {
+        inputEl.style.height = "auto";
+        inputEl.style.height = `${inputEl.scrollHeight}px`;
+      }
     }
 
     const trigger = detectSuggestionTrigger(value, cursorPos);
@@ -437,6 +556,24 @@ export default class TableRenderer extends LightningElement {
     const colIndex = parseInt(event.currentTarget.dataset.colIndex, 10);
     if (isNaN(colIndex)) return;
     this.selectedCellId = event.currentTarget.dataset.cellId || null;
+
+    if (this._suppressNextExpand) {
+      this._suppressNextExpand = false;
+      this.dispatchEvent(
+        new CustomEvent("columnselect", {
+          detail: { nodeId: this.node.id, sectionId: this.sectionId, colIndex },
+        }),
+      );
+      return;
+    }
+
+    // Expand this column — collapse only happens via outside click
+    if (!this._expandedColIndices.has(colIndex)) {
+      const next = new Set(this._expandedColIndices);
+      next.add(colIndex);
+      this._expandedColIndices = next;
+    }
+
     this.dispatchEvent(
       new CustomEvent("columnselect", {
         detail: {
@@ -506,6 +643,60 @@ export default class TableRenderer extends LightningElement {
     this.dispatchEvent(
       new CustomEvent("childupdate", {
         detail: { child: updatedNode, sectionId: this.sectionId },
+      }),
+    );
+  }
+
+  handleResizeMouseDown(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    const colIndex = parseInt(event.currentTarget.dataset.colIndex, 10);
+    if (isNaN(colIndex)) return;
+
+    this._resizingColIndex = colIndex;
+    this._resizeStartX = event.clientX;
+
+    const th = event.currentTarget.closest("th");
+    this._resizeStartWidth = th ? th.getBoundingClientRect().width : 100;
+
+    this._boundResizeMouseMove = this._handleResizeMouseMove.bind(this);
+    this._boundResizeMouseUp = this._handleResizeMouseUp.bind(this);
+    // eslint-disable-next-line @lwc/lwc/no-document-query
+    document.addEventListener("mousemove", this._boundResizeMouseMove);
+    // eslint-disable-next-line @lwc/lwc/no-document-query
+    document.addEventListener("mouseup", this._boundResizeMouseUp);
+  }
+
+  _handleResizeMouseMove(event) {
+    if (this._resizingColIndex === null) return;
+    const dx = event.clientX - this._resizeStartX;
+    const newWidth = Math.max(60, this._resizeStartWidth + dx);
+    const ths = this.template.querySelectorAll("th.tr-th");
+    if (ths && ths[this._resizingColIndex]) {
+      ths[this._resizingColIndex].style.width = `${newWidth}px`;
+      ths[this._resizingColIndex].style.minWidth = `${newWidth}px`;
+    }
+  }
+
+  _handleResizeMouseUp(event) {
+    if (this._resizingColIndex === null) return;
+    const dx = event.clientX - this._resizeStartX;
+    const newWidth = Math.max(60, this._resizeStartWidth + dx);
+    const colIndex = this._resizingColIndex;
+
+    this._resizingColIndex = null;
+    // eslint-disable-next-line @lwc/lwc/no-document-query
+    document.removeEventListener("mousemove", this._boundResizeMouseMove);
+    // eslint-disable-next-line @lwc/lwc/no-document-query
+    document.removeEventListener("mouseup", this._boundResizeMouseUp);
+
+    const columns = [...(this.node.columns || [])];
+    while (columns.length <= colIndex) columns.push({});
+    columns[colIndex] = { ...columns[colIndex], width: `${newWidth}px` };
+
+    this.dispatchEvent(
+      new CustomEvent("childupdate", {
+        detail: { child: { ...this.node, columns }, sectionId: this.sectionId },
       }),
     );
   }

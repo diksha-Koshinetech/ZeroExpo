@@ -1,10 +1,10 @@
-import { LightningElement, api } from "lwc";
+import { LightningElement, api, track } from "lwc";
 import { loadStyle } from "lightning/platformResourceLoader";
 import docIntentStyles from "@salesforce/resourceUrl/docIntentStyles";
 
 const IN_TO_PX = 96;
-const MAX_W = 220;
-const MAX_H = 300;
+const FALLBACK_MAX_W = 220;
+const FALLBACK_MAX_H = 300;
 
 function parseCss(val) {
     if (!val) return 0;
@@ -19,8 +19,38 @@ function parseCss(val) {
 }
 
 export default class PagePreview extends LightningElement {
+    @track _availW = FALLBACK_MAX_W;
+    @track _availH = FALLBACK_MAX_H;
+    @track _measured = false;
+    _resizeObserver;
+
     connectedCallback() {
         loadStyle(this, docIntentStyles);
+    }
+
+    renderedCallback() {
+        if (this._resizeObserver) return;
+        // Observe the outer container (layout-driven, not content-driven) to avoid feedback loop
+        const root = this.template.querySelector('[data-id="preview-root"]');
+        if (!root) return;
+        // eslint-disable-next-line no-undef
+        this._resizeObserver = new ResizeObserver(entries => {
+            for (const entry of entries) {
+                const { width, height } = entry.contentRect;
+                // subtract p-4 (16px each side) and label row (~30px: 10px text + 10px gap + padding)
+                if (width > 0) this._availW = Math.max(width - 32, 40);
+                if (height > 0) this._availH = Math.max(height - 62, 40);
+                this._measured = true;
+            }
+        });
+        this._resizeObserver.observe(root);
+    }
+
+    disconnectedCallback() {
+        if (this._resizeObserver) {
+            this._resizeObserver.disconnect();
+            this._resizeObserver = null;
+        }
     }
 
     @api width = "8.5in";
@@ -39,8 +69,8 @@ export default class PagePreview extends LightningElement {
     get _hPx() { return parseCss(this.height) || parseCss("11in"); }
 
     get scale() {
-        const sw = MAX_W / this._wPx;
-        const sh = MAX_H / this._hPx;
+        const sw = this._availW / this._wPx;
+        const sh = this._availH / this._hPx;
         return Math.min(sw, sh, 1);
     }
 

@@ -16,6 +16,12 @@
  *     'Contacts' : [ { 'Id': '003...', 'LastName': 'Smith' }, ... ]
  *   }
  *
+ * For NestedChild data sources the result additionally contains a top-level flat list
+ * under the child alias, AND each parent record map has the child list nested under the
+ * same alias key — enabling per-parent scoping in the merge layer:
+ *   'Opps' : [ { 'Id': '006...', ..., 'Lines': [ {line1}, {line2} ] }, ... ]
+ *   'Lines': [ {line1}, {line2}, {line3} ]   // flat aggregate for direct token access
+ *
  * Metadata keys (see META_FIELD_TYPES and META_RECORD_CURRENCY constants):
  *   __types__    — injected when any Date, Datetime, Currency, or MultiPicklist field is
  *                  populated; maps each such field name to its Schema.DisplayType string.
@@ -141,6 +147,11 @@ public with sharing class DocIntentDataFetcher {
       result.put(node.alias, rowList);
     }
 
+    // Breadth-first nested child fetch — processes levels in topological order
+    if (!plan.nestedChildNodes.isEmpty()) {
+      applyNestedChildren(plan.nestedChildNodes, result, plan.rootQuery.alias);
+    }
+
     return result;
   }
 
@@ -248,7 +259,207 @@ public with sharing class DocIntentDataFetcher {
       result.put(node.alias, rowList);
     }
 
+    // Breadth-first nested child fetch — processes levels in topological order.
+    // Before running, build top-level flat aggregates for ChildQuery results so that
+    // a NestedChild whose parentAlias references a ChildQuery alias can resolve its
+    // parent records via getParentRecordMaps(result, childQueryAlias).
+    if (!plan.nestedChildNodes.isEmpty()) {
+      for (TemplateDataSource__c ds : dataSources) {
+        if (ds.Role__c != 'ChildQuery' || String.isBlank(ds.Alias__c)) {
+          continue;
+        }
+        List<Object> flat = new List<Object>();
+        for (Map<String, Object> rec : rootRowList) {
+          Object nested = rec.get(ds.Alias__c);
+          if (nested instanceof List<Object>) {
+            flat.addAll((List<Object>) nested);
+          }
+        }
+        result.put(ds.Alias__c, flat);
+      }
+      applyNestedChildren(plan.nestedChildNodes, result, plan.rootQuery.alias);
+    }
+
     return result;
+  }
+
+  /**
+   * Breadth-first nested child fetch.
+   *
+   * For each NestedChildNode (already in topological order from the planner):
+   *   1. Collect parent record maps from result using parentAlias
+   *   2. Collect all parent Ids
+   *   3. Run one SOQL: SELECT fields FROM obj WHERE lookupField IN :parentIds
+   *   4. Group results by lookupField value (= parent Id)
+   *   5. Attach the per-parent child list to each parent record map
+   *   6. Put a flat aggregate list in result under the child alias
+   *      (enables direct top-level token access and case-3 merge-layer resolution)
+   *
+   * Because nodes are in topological order, Level 2 parents are already populated
+   * by the time Level 3 processing starts — no recursion needed.
+   */
+  private static void applyNestedChildren(
+    List<DocIntentQueryPlanner.NestedChildNode> nodes,
+    Map<String, Object> result,
+    String primaryAlias
+  ) {
+    for (DocIntentQueryPlanner.NestedChildNode node : nodes) {
+      List<Map<String, Object>> parentMaps = getParentRecordMaps(
+        result,
+        node.parentAlias
+      );
+
+      if (parentMaps.isEmpty()) {
+        result.put(node.alias, new List<Object>());
+        continue;
+      }
+
+      // Collect unique parent Ids
+      Set<Id> parentIds = new Set<Id>();
+      for (Map<String, Object> pm : parentMaps) {
+        Object idVal = pm.get('Id');
+        if (idVal != null) {
+          try {
+            parentIds.add((Id) idVal);
+          } catch (Exception ex) {
+            // Id cast failed — skip this parent
+          }
+        }
+      }
+
+      if (parentIds.isEmpty()) {
+        result.put(node.alias, new List<Object>());
+        continue;
+      }
+
+      // Build SOQL — lookupField and objectApiName come from admin-authored TDS config
+      String childSoql = buildNestedChildSoql(node);
+
+      // Execute with parentIds in scope for the :parentIds bind variable
+      List<SObject> childRows = Security.stripInaccessible(
+          AccessType.READABLE,
+          Database.queryWithBinds(
+            childSoql,
+            new Map<String, Object>{ 'parentIds' => parentIds },
+            AccessLevel.USER_MODE
+          )
+        )
+        .getRecords();
+
+      // Group by parent Id and flatten for the top-level aggregate
+      Map<Id, List<Map<String, Object>>> grouped = new Map<Id, List<Map<String, Object>>>();
+      List<Map<String, Object>> allChildren = new List<Map<String, Object>>();
+
+      for (SObject childRow : childRows) {
+        Map<String, Object> flat = flattenSObjectScalars(childRow);
+        Object rawParentId = childRow.get(node.lookupField);
+        if (rawParentId == null)
+          continue;
+        Id parentId;
+        try {
+          parentId = (Id) rawParentId;
+        } catch (Exception ex) {
+          continue;
+        }
+        if (!grouped.containsKey(parentId)) {
+          grouped.put(parentId, new List<Map<String, Object>>());
+        }
+        grouped.get(parentId).add(flat);
+        allChildren.add(flat);
+      }
+
+      // Attach per-parent child list to each parent record map
+      for (Map<String, Object> pm : parentMaps) {
+        Object idVal = pm.get('Id');
+        if (idVal == null)
+          continue;
+        Id parentId;
+        try {
+          parentId = (Id) idVal;
+        } catch (Exception ex) {
+          continue;
+        }
+        List<Map<String, Object>> childList = grouped.containsKey(parentId)
+          ? grouped.get(parentId)
+          : new List<Map<String, Object>>();
+        pm.put(node.alias, childList);
+      }
+
+      // Top-level flat aggregate — also used by merge layer case-1 and case-3 resolution
+      result.put(node.alias, allChildren);
+    }
+  }
+
+  /**
+   * Retrieve the list of record maps for the given alias from the result map.
+   * Handles both single-record mode (alias → Map) and list mode (alias → List<Map>).
+   */
+  private static List<Map<String, Object>> getParentRecordMaps(
+    Map<String, Object> result,
+    String alias
+  ) {
+    Object val = result.get(alias);
+    if (val == null) {
+      return new List<Map<String, Object>>();
+    }
+    if (val instanceof Map<String, Object>) {
+      return new List<Map<String, Object>>{ (Map<String, Object>) val };
+    }
+    if (val instanceof List<Object>) {
+      List<Map<String, Object>> maps = new List<Map<String, Object>>();
+      for (Object item : (List<Object>) val) {
+        if (item instanceof Map<String, Object>) {
+          maps.add((Map<String, Object>) item);
+        }
+      }
+      return maps;
+    }
+    return new List<Map<String, Object>>();
+  }
+
+  /**
+   * Build the SOQL string for a NestedChildNode.
+   * Uses :parentIds as a named bind variable resolved by the caller via queryWithBinds.
+   * lookupField and objectApiName originate from admin-authored TDS config (trusted input).
+   */
+  private static String buildNestedChildSoql(
+    DocIntentQueryPlanner.NestedChildNode node
+  ) {
+    // Always include Id and the lookup field; add configured fields without duplicates
+    Set<String> fieldSet = new Set<String>{ 'Id', node.lookupField };
+    for (String f : node.fields) {
+      fieldSet.add(f);
+    }
+    List<String> fieldList = new List<String>{ 'Id' };
+    if (node.lookupField != 'Id') {
+      fieldList.add(node.lookupField);
+    }
+    for (String f : node.fields) {
+      if (f != 'Id' && f != node.lookupField) {
+        fieldList.add(f);
+      }
+    }
+
+    String soql =
+      'SELECT ' +
+      String.join(fieldList, ', ') +
+      ' FROM ' +
+      node.objectApiName +
+      ' WHERE ' +
+      node.lookupField +
+      ' IN :parentIds';
+
+    if (String.isNotBlank(node.filter)) {
+      soql += ' AND (' + node.filter + ')';
+    }
+    if (String.isNotBlank(node.orderBy)) {
+      soql += ' ORDER BY ' + node.orderBy;
+    }
+    if (node.rowLimit != null && node.rowLimit > 0) {
+      soql += ' LIMIT ' + node.rowLimit;
+    }
+
+    return soql;
   }
 
   /**

@@ -385,6 +385,9 @@ public with sharing class ZeroExportTemplateService {
           'limitClause' => tds.LimitClause__c,
           'fields' => relatedFields
         };
+        if (tds.ParentAlias__c != null) {
+          relatedRow.put('parentAlias', tds.ParentAlias__c);
+        }
         relatedSources.add(relatedRow);
       }
     }
@@ -460,7 +463,8 @@ public with sharing class ZeroExportTemplateService {
           FilterClause__c,
           OrderBy__c,
           LimitClause__c,
-          ExecutionOrder__c
+          ExecutionOrder__c,
+          ParentAlias__c
         FROM TemplateDataSource__c
         WHERE TemplateVersion__c = :version.Id AND IsActive__c = TRUE
         WITH USER_MODE
@@ -1377,6 +1381,9 @@ public with sharing class ZeroExportTemplateService {
       if (role == 'ParentLookup' && String.isBlank(relationshipName)) {
         continue;
       }
+      if (role == 'NestedChild' && String.isBlank(relationshipName)) {
+        continue;
+      }
 
       String label = asTrimmedString(related.get('label'));
       if (String.isBlank(label)) {
@@ -1423,6 +1430,12 @@ public with sharing class ZeroExportTemplateService {
       }
       if (limitClause != null && limitClause > 0) {
         normalizedRelatedRow.put('limitClause', limitClause);
+      }
+      if (role == 'NestedChild') {
+        String parentAlias = asTrimmedString(related.get('parentAlias'));
+        if (String.isNotBlank(parentAlias)) {
+          normalizedRelatedRow.put('parentAlias', parentAlias);
+        }
       }
 
       normalizedRelated.add(normalizedRelatedRow);
@@ -1611,8 +1624,9 @@ public with sharing class ZeroExportTemplateService {
       );
 
       if (
-        (role == 'ChildQuery' || role == 'ParentLookup') &&
-        String.isBlank(relationshipName)
+        (role == 'ChildQuery' ||
+        role == 'ParentLookup' ||
+        role == 'NestedChild') && String.isBlank(relationshipName)
       ) {
         continue;
       }
@@ -1646,6 +1660,9 @@ public with sharing class ZeroExportTemplateService {
       String filterClause = asTrimmedString(related.get('filterClause'));
       String orderByClause = asTrimmedString(related.get('orderByClause'));
 
+      String parentAlias = role == 'NestedChild'
+        ? asTrimmedString(related.get('parentAlias'))
+        : null;
       TemplateDataSource__c row = new TemplateDataSource__c(
         Alias__c = truncateString(alias, 80),
         Role__c = role,
@@ -1653,6 +1670,9 @@ public with sharing class ZeroExportTemplateService {
         Fields__c = joinDistinctCsv(relatedFieldPaths),
         RelationshipName__c = String.isNotBlank(relationshipName)
           ? truncateString(relationshipName, 80)
+          : null,
+        ParentAlias__c = String.isNotBlank(parentAlias)
+          ? truncateString(parentAlias, 255)
           : null,
         FilterClause__c = String.isNotBlank(filterClause) ? filterClause : null,
         OrderBy__c = String.isNotBlank(orderByClause) ? orderByClause : null,
@@ -1672,6 +1692,7 @@ public with sharing class ZeroExportTemplateService {
         PrimaryObject__c,
         Fields__c,
         RelationshipName__c,
+        ParentAlias__c,
         FilterClause__c,
         OrderBy__c,
         LimitClause__c,
@@ -1714,6 +1735,7 @@ public with sharing class ZeroExportTemplateService {
         target.PrimaryObject__c = desired.PrimaryObject__c;
         target.Fields__c = desired.Fields__c;
         target.RelationshipName__c = desired.RelationshipName__c;
+        target.ParentAlias__c = desired.ParentAlias__c;
         target.FilterClause__c = desired.FilterClause__c;
         target.OrderBy__c = desired.OrderBy__c;
         target.LimitClause__c = desired.LimitClause__c;
@@ -1795,6 +1817,9 @@ public with sharing class ZeroExportTemplateService {
     }
     if (normalized == 'unrelated') {
       return 'Unrelated';
+    }
+    if (normalized == 'nestedchild' || normalized == 'nested child') {
+      return 'NestedChild';
     }
 
     // Backward compatibility: rows with relationshipName but no explicit role were child queries.

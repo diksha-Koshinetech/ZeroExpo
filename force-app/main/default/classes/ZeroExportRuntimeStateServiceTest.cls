@@ -121,4 +121,45 @@ private class ZeroExportRuntimeStateServiceTest {
     System.assertEquals(null, templateResult);
     System.assertEquals(null, versionResult);
   }
+
+  @isTest
+  static void isDebugEnabledReturnsFalseWhenNoState() {
+    Test.startTest();
+    Boolean result = ZeroExportRuntimeStateService.isDebugEnabled();
+    Test.stopTest();
+
+    System.assertEquals(
+      false,
+      result,
+      'Should be false when no state row exists'
+    );
+  }
+
+  @isTest
+  static void isDebugEnabledReturnsFalseWhenFlagOff() {
+    insert new ZeroExportRuntimeState__c(
+      Name = 'DEFAULT',
+      DebugEnabled__c = false
+    );
+
+    Test.startTest();
+    Boolean result = ZeroExportRuntimeStateService.isDebugEnabled();
+    Test.stopTest();
+
+    System.assertEquals(false, result);
+  }
+
+  @isTest
+  static void isDebugEnabledReturnsTrueWhenFlagOn() {
+    insert new ZeroExportRuntimeState__c(
+      Name = 'DEFAULT',
+      DebugEnabled__c = true
+    );
+
+    Test.startTest();
+    Boolean result = ZeroExportRuntimeStateService.isDebugEnabled();
+    Test.stopTest();
+
+    System.assertEquals(true, result);
+  }
 }

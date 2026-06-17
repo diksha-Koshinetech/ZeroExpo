@@ -188,64 +188,162 @@
             <template if:true={hasRelatedDataSources}>
               <div class="flex flex-col gap-2">
                 <template
-                  for:each={relatedDataSourcesFormatted}
+                  for:each={treeOrderedRelatedDataSources}
                   for:item="item"
                 >
-                  <div key={item.id} class={item.rowClass}>
-                    <div class="min-w-0 flex-1">
-                      <div class="flex items-center gap-2 flex-wrap">
-                        <p class="m-0 text-sm font-semibold text-gray-800">
-                          {item.label}
-                        </p>
-                        <c-badge
-                          label={item.roleLabel}
-                          variant="neutral"
-                        ></c-badge>
-                        <template if:true={item.hasQueryAlias}>
+                  <div key={item.id} style={item.indentStyle}>
+                    <div class={item.rowClass}>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <p class="m-0 text-sm font-semibold text-gray-800">
+                            {item.label}
+                          </p>
                           <c-badge
-                            label={item.queryAlias}
-                            variant="info"
+                            label={item.roleLabel}
+                            variant="neutral"
                           ></c-badge>
+                          <template if:true={item.hasQueryAlias}>
+                            <c-badge
+                              label={item.queryAlias}
+                              variant="info"
+                            ></c-badge>
+                          </template>
+                        </div>
+                        <p class="mt-0.5 text-xs text-gray-400">
+                          {item.objectLabel}
+                        </p>
+                        <p class="mt-0.5 text-xs text-gray-400">
+                          {item.keyCountLabel}
+                        </p>
+                        <template if:true={item.selectedKeys.length}>
+                          <div class="flex flex-wrap gap-1 mt-2">
+                            <template
+                              for:each={item.selectedKeys}
+                              for:item="field"
+                            >
+                              <span
+                                key={field}
+                                class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-medium border border-blue-100"
+                              >
+                                {field}
+                              </span>
+                            </template>
+                          </div>
                         </template>
                       </div>
-                      <p class="mt-0.5 text-xs text-gray-400">
-                        {item.objectLabel}
-                      </p>
-                      <p class="mt-0.5 text-xs text-gray-400">
-                        {item.keyCountLabel}
-                      </p>
-                      <template if:true={item.selectedKeys.length}>
-                        <div class="flex flex-wrap gap-1 mt-2">
-                          <template
-                            for:each={item.selectedKeys}
-                            for:item="field"
-                          >
-                            <span
-                              key={field}
-                              class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-medium border border-blue-100"
-                            >
-                              {field}
-                            </span>
+                      <template if:false={isReadOnly}>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                          <c-button
+                            variant="secondary"
+                            size="xs"
+                            label="Edit"
+                            data-id={item.id}
+                            onclick={handleEditDataSource}
+                          ></c-button>
+                          <template if:false={item.isAddChildDisabled}>
+                            <c-button
+                              variant="secondary"
+                              size="xs"
+                              icon-name="utility:apex"
+                              label="Add Child"
+                              data-id={item.id}
+                              onclick={handleAddChild}
+                            ></c-button>
                           </template>
+                          <c-button
+                            variant="ghost"
+                            size="xs"
+                            label="Remove"
+                            data-id={item.id}
+                            onclick={handleRemoveDataSource}
+                          ></c-button>
                         </div>
                       </template>
                     </div>
-                    <template if:false={isReadOnly}>
-                      <div class="flex items-center gap-2 flex-shrink-0">
-                        <c-button
-                          variant="secondary"
-                          size="xs"
-                          label="Edit"
-                          data-id={item.id}
-                          onclick={handleEditDataSource}
-                        ></c-button>
-                        <c-button
-                          variant="ghost"
-                          size="xs"
-                          label="Remove"
-                          data-id={item.id}
-                          onclick={handleRemoveDataSource}
-                        ></c-button>
+
+                    <!-- Inline Add Child panel — shown directly below this row -->
+                    <template if:true={item.isAddChildOpen}>
+                      <div
+                        class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3 mt-1"
+                      >
+                        <div class="flex items-center justify-between mb-2">
+                          <p class="m-0 text-xs font-bold text-indigo-700">
+                            Add child of {item.label}
+                          </p>
+                          <c-button
+                            variant="ghost"
+                            size="xs"
+                            label="Cancel"
+                            onclick={handleCancelAddChild}
+                          ></c-button>
+                        </div>
+
+                        <c-input
+                          type="search"
+                          placeholder="Search child objects..."
+                          value={addChildSearch}
+                          icon-name="utility:search"
+                          oninput={handleAddChildSearchChange}
+                        ></c-input>
+
+                        <template if:true={addChildLoading}>
+                          <p class="mt-1 text-xs text-gray-400">Loading...</p>
+                        </template>
+
+                        <template if:false={addChildLoading}>
+                          <template if:true={showAddChildSearchPrompt}>
+                            <p class="mt-1 text-xs text-gray-400">
+                              Type to search child objects.
+                            </p>
+                          </template>
+                          <template if:true={hasAddChildResults}>
+                            <div
+                              class="mt-1 max-h-48 overflow-y-auto border border-gray-200 rounded-xl bg-white"
+                            >
+                              <template
+                                for:each={filteredAddChildRelationships}
+                                for:item="rel"
+                              >
+                                <div
+                                  key={rel.apiName}
+                                  class="flex items-center justify-between gap-4 px-4 py-3 border-b border-gray-100 last:border-b-0 hover:bg-gray-50"
+                                >
+                                  <div class="min-w-0">
+                                    <p
+                                      class="m-0 text-sm font-semibold text-gray-800"
+                                    >
+                                      {rel.label}
+                                    </p>
+                                    <p class="mt-0.5 text-xs text-gray-400">
+                                      {rel.apiName}
+                                    </p>
+                                    <template if:true={rel.lookupField}>
+                                      <p class="mt-0.5 text-xs text-gray-300">
+                                        Lookup: {rel.lookupField}
+                                      </p>
+                                    </template>
+                                  </div>
+                                  <c-button
+                                    variant="default"
+                                    size="xs"
+                                    data-api-name={rel.apiName}
+                                    data-label={rel.label}
+                                    data-lookup-field={rel.lookupField}
+                                    data-relationship-name={rel.relationshipName}
+                                    onclick={handleConfirmAddChild}
+                                  >
+                                    Add
+                                  </c-button>
+                                </div>
+                              </template>
+                            </div>
+                          </template>
+                          <template if:true={showAddChildNoResults}>
+                            <p class="mt-1 text-xs text-gray-400">
+                              No child objects found.
+                            </p>
+                          </template>
+                        </template>
                       </div>
                     </template>
                   </div>
@@ -293,6 +391,14 @@
               <div class="flex flex-col gap-4">
                 <!-- Related data source: label + object selector (unchanged) -->
                 <template if:false={isEditorPrimary}>
+                  <template if:true={isEditorNestedChild}>
+                    <div
+                      class="bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-2 text-xs text-indigo-700"
+                    >
+                      Child of <strong>{editorDraft.parentAlias}</strong> via
+                      <strong>{editorDraft.lookupField}</strong>
+                    </div>
+                  </template>
                   <lightning-input
                     type="text"
                     label="Data Source Label"
@@ -675,6 +781,50 @@
               </div>
             </template>
           </section>
+          <template if:false={isReadOnly}>
+            <div
+              class="flex items-center justify-center gap-2 px-6 py-3 border-t border-gray-200 bg-white mt-4"
+            >
+              <c-button
+                variant="secondary"
+                size="xs"
+                onclick={handleFooterClear}
+                title="Clear template and start fresh"
+              >
+                <lightning-icon
+                  icon-name="utility:refresh"
+                  size="x-small"
+                ></lightning-icon>
+                Clear
+              </c-button>
+              <c-button
+                variant="success"
+                size="xs"
+                onclick={handleFooterSave}
+                title="Save current document as template"
+                custom-bg="#2563eb"
+                custom-color="#ffffff"
+              >
+                <lightning-icon
+                  icon-name="utility:save"
+                  size="x-small"
+                  variant="inverse"
+                ></lightning-icon>
+                Save
+              </c-button>
+              <template if:true={showActivateButton}>
+                <c-button
+                  variant="default"
+                  size="xs"
+                  onclick={handleFooterActivate}
+                  disabled={isActivating}
+                >
+                  <template if:true={isActivating}>Activating...</template>
+                  <template if:false={isActivating}>Activate</template>
+                </c-button>
+              </template>
+            </div>
+          </template>
         </template>
       </template>
     </div>

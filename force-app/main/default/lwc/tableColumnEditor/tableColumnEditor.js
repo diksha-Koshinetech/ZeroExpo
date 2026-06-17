@@ -1,17 +1,9 @@
 import { LightningElement, api } from "lwc";
 
-const AUTO_ALIGN = {
-  text: "left",
-  "number-currency": "right",
-  number: "right",
-  currency: "right",
-  date: "center",
-};
 
 const DEFAULT_CELL = {
   formatType: "text",
-  hAlignMode: "auto",
-  hAlign: "left",
+  hAlign: "auto",
   vAlign: "middle",
   fontWeight: "normal",
   truncation: false,
@@ -38,16 +30,16 @@ export default class TableColumnEditor extends LightningElement {
     return { ...raw, formatType: this._normalizeFormatType(raw.formatType) };
   }
 
-  get cellFormatType()  { return this._cell.formatType; }
-  get cellHAlignMode()  { return this._cell.hAlignMode; }
-  get cellHAlign()      { return this._cell.hAlign; }
-  get cellVAlign()      { return this._cell.vAlign; }
-  get cellFontWeight()  { return this._cell.fontWeight; }
-  get cellTruncation()  { return this._cell.truncation; }
-  get cellAlignIsAuto() { return this._cell.hAlignMode === "auto"; }
+  get columnWidth()    { return this.node?.width || ""; }
+  get cellFormatType() { return this._cell.formatType; }
+  get cellHAlign()     { return this._cell.hAlign; }
+  get cellVAlign()     { return this._cell.vAlign; }
+  get cellFontWeight() { return this._cell.fontWeight; }
+  get cellTruncation() { return this._cell.truncation; }
 
   get hAlignOptions() {
     return [
+      { label: "Auto",   value: "auto"   },
       { label: "Left",   value: "left"   },
       { label: "Center", value: "center" },
       { label: "Right",  value: "right"  },
@@ -77,21 +69,22 @@ export default class TableColumnEditor extends LightningElement {
     ];
   }
 
-  get hAlignModeOptions() {
-    return [
-      { label: "Auto",   value: "auto"   },
-      { label: "Manual", value: "manual" },
-    ];
-  }
 
-  _emit(cellConfig) {
+
+  _emit(cellConfig, width) {
     const n = this.node;
     if (!n) return;
-    const base = { id: n.id, tableNodeId: n.tableNodeId, sectionId: n.sectionId, cellConfig };
+    const resolvedWidth = width !== undefined ? width : (n.width || "");
+    const base = { id: n.id, tableNodeId: n.tableNodeId, sectionId: n.sectionId, cellConfig, width: resolvedWidth };
     const detail = n.type === "tableCell"
-      ? { ...base, type: "tableCell", cellId: n.cellId }
+      ? { ...base, type: "tableCell", cellId: n.cellId, colIndex: n.colIndex }
       : { ...base, type: "tableColumn", colIndex: n.colIndex };
     this.dispatchEvent(new CustomEvent("update", { detail }));
+  }
+
+  handleWidthChange(event) {
+    const value = event.detail?.value ?? event.target?.value ?? "";
+    this._emit(this._cell, value);
   }
 
   handleChange(event) {
@@ -112,8 +105,9 @@ export default class TableColumnEditor extends LightningElement {
     if (String(value ?? "") === String(stored ?? "")) return;
 
     const nextCell = { ...currentCell, [key]: value };
-    if (key === "formatType" && nextCell.hAlignMode === "auto") {
-      nextCell.hAlign = AUTO_ALIGN[value] || "left";
+    // When format type changes and hAlign is auto, resolve the auto alignment
+    if (key === "formatType" && nextCell.hAlign === "auto") {
+      nextCell.hAlign = "auto";
     }
 
     this._emit(nextCell);
