@@ -181,6 +181,7 @@ export default class ZeroExportBuilder extends LightningElement {
   _pendingSectionDeleteId = null;
   _previewWindow = null;
   _previewAutoRefreshTimer = null;
+  _boundHandleOutsideClick = null;
   _lastDocumentNodesRef = null;
   _autoRefreshEnabled = false;
   @track _fieldTypeByObject = {};
@@ -300,6 +301,11 @@ export default class ZeroExportBuilder extends LightningElement {
   }
 
   connectedCallback() {
+    if (!this._boundHandleOutsideClick) {
+      this._boundHandleOutsideClick = this.handleOutsideClick.bind(this);
+      document.addEventListener("click", this._boundHandleOutsideClick);
+    }
+
     // Load Tailwind CSS from static resource
     if (!this.stylesLoaded) {
       loadStyle(this, docIntentStyles)
@@ -418,6 +424,11 @@ export default class ZeroExportBuilder extends LightningElement {
     if (this._previewAutoRefreshTimer) {
       clearTimeout(this._previewAutoRefreshTimer);
       this._previewAutoRefreshTimer = null;
+    }
+
+    if (this._boundHandleOutsideClick) {
+      document.removeEventListener("click", this._boundHandleOutsideClick);
+      this._boundHandleOutsideClick = null;
     }
   }
 
@@ -1476,6 +1487,50 @@ export default class ZeroExportBuilder extends LightningElement {
 
   clearSelectedNode() {
     this.selectedNode = null;
+  }
+
+  handleOutsideClick(event) {
+    if (!this.selectedNode) {
+      return;
+    }
+
+    const path = event.composedPath ? event.composedPath() : [];
+    const isSafe = path.some((el) => {
+      if (!(el instanceof Element)) {
+        return false;
+      }
+      const tagName = el.tagName.toUpperCase();
+      if (tagName === "C-DOCUMENT-NODE") {
+        return true;
+      }
+      if (tagName === "C-BUILDER-SIDEBAR-RIGHT") {
+        return true;
+      }
+      if (tagName.endsWith("-MODAL")) {
+        return true;
+      }
+      if (tagName.includes("LOOKUP")) {
+        return true;
+      }
+      if (tagName.includes("DROPDOWN")) {
+        return true;
+      }
+      if (
+        el.closest(".builder-header") ||
+        el.closest(".builder-subnav") ||
+        el.closest(".palette-sidebar")
+      ) {
+        return true;
+      }
+      if (el.dataset?.selectSection === "true") {
+        return true;
+      }
+      return false;
+    });
+
+    if (!isSafe) {
+      this.clearSelectedNode();
+    }
   }
 
   handleNodeDelete(event) {
